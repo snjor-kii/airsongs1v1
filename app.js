@@ -140,11 +140,101 @@ function sound(type,rate=1,vol=.42){
  if(!state.fx)return;
  const a=effect(type);a.currentTime=0;a.volume=vol;a.playbackRate=rate;a.preservesPitch=false;a.play().catch(()=>{})
 }
-let audio=new Audio(),active=null,raf=0,playSeq=0,queue=[],context,node,vol;
-audio.preload='auto';
-let bufferedClip=null
+// The foreground pair goes first. Keep compressed clips rather than decoded
+// PCM. A warm-up is never a play event. Use the browser cache if storage is off.
+const clips=(()=>{
+ const songs=tracks.flatMap(t=>t.previousClip?[t,t.previousClip]:[t])
+ const files=[...new Set(songs.map(s=>s.src))]
+ const pool=new Map(),running=new Map(),attempts=new Map(),waiting=new Map()
+ const slow=saveData||/2g/.test(navigator.connection?.effectiveType||'')
+ let focus=[],queue=[],blocked=false
+ const available=()=>!document.hidden&&navigator.onLine!==false
+ const canWarm=/^https?:$/.test(location.protocol)&&typeof fetch==='function'&&
+    typeof URL!=='undefined'&&URL.createObjectURL&&typeof AbortController==='function'&&!window.LOCAL_FILES
+ // Paths in this release are immutable. If a clip is replaced, give it a new path.
+ let disk
+ try{if(canWarm&&window.caches)disk=window.caches.open('aircans:previews:1').catch(()=>null)}catch{}
+ async function retrieve(key,urgent,signal){
+   let store,hit
+   const url=src(key)
+   if(disk){
+     try{
+       hit=await Promise.race([
+         disk.then(cache=>{store=cache;return cache?.match(url)}),
+         new Promise(resolve=>setTimeout(resolve,120))
+       ])
+     }catch{}
+   }
+   if(signal.aborted)return
+   const r=hit||await fetch(url,{signal,cache:'force-cache',priority:urgent?'high':'low'})
+   if(r.status!==200||/text\/|html/i.test(r.headers.get('content-type')||''))throw Error('media response')
+   const blob=await r.blob()
+   if(signal.aborted||blob.size<1024)return
+   const mime=key.endsWith('.mp3')?'audio/mpeg':'audio/mp4'
+   const data=blob.type===mime?blob:blob.slice(0,blob.size,mime)
+   pool.set(key,URL.createObjectURL(data))
+   if(!hit&&store)store.put(url,new Response(data)).catch(()=>{})
+   const ready=waiting.get(key)
+   if(ready){waiting.delete(key);ready(pool.get(key))}
+ }
+ function download(key,urgent){
+   const control=new AbortController()
+   running.set(key,control)
+   const stop=setTimeout(()=>control.abort(),20000)
+   attempts.set(key,(attempts.get(key)||0)+1)
+   retrieve(key,urgent,control.signal).catch(()=>{}).finally(()=>{
+      clearTimeout(stop);running.delete(key)
+      if(!pool.has(key)&&attempts.get(key)<2)queue.push(key)
+      pump()
+   })
+ }
+ function pump(){
+   if(!canWarm||document.hidden)return
+   const limit=slow?1:2
+   while(running.size<limit&&queue.length){
+     const key=queue[0],urgent=focus.includes(key)
+     if(!urgent&&(blocked||focus.some(f=>running.has(f))))return
+     queue.shift()
+     if(!pool.has(key)&&!running.has(key)&&(attempts.get(key)||0)<2)download(key,urgent)
+   }
+ }
+ function prioritize(view){
+   if(!canWarm)return
+   const ids=view.done?view.rank.slice(0,5):autoOrder(view)
+   focus=ids.map(id=>preview(id,view).src)
+   // Interrupt only unrelated transfers if the new pair needs those slots.
+   const need=focus.filter(key=>!pool.has(key)&&!running.has(key)).length
+   let slots=need+running.size-(slow?1:2)
+   for(const [key,job] of running){
+     if(slots<=0)break
+     if(!focus.includes(key)&&!job.signal.aborted){
+       attempts.set(key,0);job.abort();slots--
+     }
+   }
+   queue=[...new Set([...focus,...queue,...files])].filter(key=>!pool.has(key)&&!running.has(key)&&(attempts.get(key)||0)<2)
+   pump()
+ }
+ function resume(){
+   if(!canWarm||!available()||!current)return
+   for(const key of files)if(!pool.has(key)&&!running.has(key))attempts.delete(key)
+   prioritize(current)
+ }
+ window.addEventListener('online',resume)
+ window.addEventListener('pageshow',e=>{if(e.persisted)resume()})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()})
+ return {prioritize,source:key=>pool.get(key)||src(key),
+   onReady:(key,fn)=>{waiting.clear();waiting.set(key,fn)},
+   busy:value=>{blocked=value;if(!value){waiting.clear();pump()}}}
+})()
+let audio=new Audio(),active=null,raf=0,playSeq=0,queue=[],context,node,vol,watch=0
+audio.preload='auto'
+audio.setAttribute('playsinline','')
+audio.setAttribute('webkit-playsinline','')
+audio.setAttribute('x5-playsinline','')
+const inWeChat=/MicroMessenger/i.test(navigator.userAgent||'')
 function unlock(){
- if(!window.AudioContext&&!window.webkitAudioContext)return;
+ // Keep WeChat on the same native player for taps, relays and retries.
+ if(inWeChat||(!window.AudioContext&&!window.webkitAudioContext))return
  try{
    if(!context){
      context=new (window.AudioContext||window.webkitAudioContext)()
@@ -153,7 +243,10 @@ function unlock(){
    if(context.state==='suspended'||context.state==='interrupted')context.resume().catch(()=>{})
  }catch{vol=null}
 }
-function level(v){if(vol)vol.gain.setTargetAtTime(v,context.currentTime,.012);else audio.volume=Math.min(v,1)}
+function level(v){
+ if(vol)vol.gain.setTargetAtTime(v,context.currentTime,.012)
+ else try{audio.volume=Math.max(0,Math.min(v,1))}catch{}
+}
 function showSound(){
  $('#sound').innerHTML=icon(state.fx?'on':'off')+'<span>'+(state.fx?'音效开':'音效关')+'</span>';
  $('#sound').setAttribute('aria-pressed',String(state.fx));$('#sound').setAttribute('aria-label',state.fx?'关闭音效':'开启音效')
@@ -200,41 +293,111 @@ function idleUI(){
  for(const el of $$('.playing')){
   el.classList.remove('playing')
   const btn=el.querySelector('[data-play]'); if(!btn)continue
-  const song=preview(+btn.dataset.play);btn.querySelector('.listen').innerHTML=icon('play');btn.setAttribute('aria-label','试听《'+song.title+'》')
+  btn.setAttribute('aria-busy','false');const song=preview(+btn.dataset.play);btn.querySelector('.listen').innerHTML=icon('play');btn.setAttribute('aria-label','试听《'+song.title+'》')
   const time=btn.querySelector('.time');if(time)time.textContent=clock(song.duration)
   for(const b of btn.querySelectorAll('.lit'))b.classList.remove('lit')
  }
 }
 function silence(wipe=true){
- playSeq++;cancelAnimationFrame(raf);audio.onended=audio.onerror=null;audio.pause();active=null;if(wipe)queue=[];idleUI()
+ playSeq++;clearTimeout(watch);cancelAnimationFrame(raf)
+ audio.onended=audio.onerror=audio.onplaying=audio.onwaiting=audio.onstalled=null
+ audio.pause();active=null;if(wipe)queue=[]
+ idleUI();clips.busy(false)
 }
 function play(i,seq=false){
- if(locked)return;
- unlock();if(active===i&&!seq){silence();return}silence(!seq);
+ if(locked)return
+ unlock()
+ if(active===i&&!seq){silence();return}
+ silence(!seq)
  const button=$('[data-play="'+i+'"]');if(!button)return
- const song=preview(i),my=playSeq;active=i;button.closest('.deck,.listItem,.champion').classList.add('playing')
+ const song=preview(i),my=playSeq,wrap=button.closest('.deck,.listItem,.champion')
  const bars=Array.from(button.querySelectorAll('.wave i')),sub=button.querySelector('.time')
- button.querySelector('.listen').innerHTML=icon('pause');button.setAttribute('aria-label','暂停《'+song.title+'》')
- if(bufferedClip!==song.src||audio.error)audio.src=src(song.src)
- bufferedClip=null
- level(.001);audio.currentTime=0
- const length=song.duration
- const sync=!current.done && !$("#sheet").open && song.lyrics?.length ? startLines(song) : null
+ const length=song.duration,listen=button.querySelector('.listen')
+ const sync=!current.done&&!$('#sheet').open&&song.lyrics?.length?startLines(song):null
+ let attempt=0,heard=false,started=false,progress=0,stamp=0,waiting=false
+ active=i;wrap.classList.add('playing')
  const next=()=>{if(my!==playSeq)return;silence(false);if(queue.length)play(queue.shift(),true)}
+ function buffering(flag){
+   if(waiting===flag)return
+   waiting=flag;clips.busy(flag)
+   button.setAttribute('aria-busy',String(flag))
+   button.setAttribute('aria-label',(flag?'正在加载，点按取消':'暂停')+'《'+song.title+'》')
+   listen.innerHTML=flag?'<i class="spinLoad" aria-hidden="true"></i>':icon('pause')
+   if(sub)sub.textContent=flag?'加载中':clock(length-audio.currentTime)
+ }
  function draw(){
    if(my!==playSeq)return
    const t=audio.currentTime
-   if(t>=2&&!state.heard.includes(i)){state.heard.push(i);save()}
    if(t>=length){next();return}
-   if(sync)sync(t)
-   level(song.gain*Math.max(.001,Math.min(t/.06,1,(length-t)/(song.fade || (song.discOnly ? .56 : .30)))))
-   if(sub)sub.textContent=clock(length-t)
+   if(t>progress+.001){
+     progress=t;stamp=performance.now()
+     if(waiting)buffering(false)
+     if(!heard){heard=true;heardPlay(i,seq)}
+   }
+   if(t>=2&&!state.heard.includes(i)){state.heard.push(i);save()}
+   if(sync&&heard)sync(t)
+   if(t>0)level(song.gain*Math.max(.001,Math.min(t/.06,1,(length-t)/(song.fade||(song.discOnly ? .56 : .30)))))
+   if(sub&&!waiting)sub.textContent=clock(length-t)
    const p=t/length;bars.forEach((b,k)=>b.classList.toggle('lit',k/bars.length<=p))
    raf=requestAnimationFrame(draw)
  }
- function fail(){if(my!==playSeq)return;silence();message('这次没能播放，点播放键重试')}
- audio.onerror=fail;audio.onended=next
- audio.play().then(()=>{if(my===playSeq){heardPlay(i,seq);draw()}}).catch(fail)
+ function begin(url,resume=0){
+   const turn=++attempt
+   const valid=()=>my===playSeq&&turn===attempt
+   clearTimeout(watch);cancelAnimationFrame(raf)
+   started=false;progress=resume;stamp=performance.now()
+   audio.onended=audio.onerror=audio.onplaying=audio.onwaiting=audio.onstalled=null
+   audio.pause();buffering(true)
+   function fail(err){
+     if(!valid())return
+     const denied=err?.name==='NotAllowedError'
+     if(!denied&&turn<3&&!document.hidden&&navigator.onLine!==false){
+       const cached=clips.source(song.src),direct=src(song.src)
+       const backup=song.backup?src(song.backup):direct
+       // A completed download can take over if streaming was slow. Also
+       // tolerate clients that reject blob URLs or one of the audio formats.
+       const replacement=turn===1&&cached!==url?cached:turn===1&&url!==direct?direct:
+         backup!==url?backup:direct.startsWith('data:')?direct:direct+'?retry='+turn
+       if(sub)sub.textContent='重试中'
+       begin(replacement,heard?Math.min(progress,length-.05):0);return
+     }
+     silence()
+     message(denied?'请点播放键开始试听':navigator.onLine===false?'网络已断开，请联网后重试':'音频加载失败，点播放键重试')
+   }
+   function onStart(){
+     if(!valid()||started)return
+     started=true
+     draw()
+   }
+   function check(){
+     if(!valid())return
+     const elapsed=performance.now()-stamp
+     if(elapsed>(turn===1?3600:4800)){fail();return}
+     if(elapsed>600)buffering(true)
+     watch=setTimeout(check,400)
+   }
+   audio.onplaying=onStart
+   audio.onended=()=>{if(valid())next()}
+   audio.onerror=()=>{if(valid()&&audio.error)fail(audio.error)}
+   audio.onwaiting=audio.onstalled=()=>{if(valid()&&audio.readyState<3)buffering(true)}
+   try{
+     if(turn===1&&url===src(song.src)){
+       // The user tapped before the prefetch finished. Native streaming starts
+       // now. Use the full local file if the stream is still waiting for data.
+       clips.onReady(song.src,local=>{
+         if(valid()&&!heard&&audio.readyState<2&&audio.currentTime===0)begin(local)
+       })
+     }
+     audio.src=url
+     if(resume>0){try{audio.currentTime=resume}catch{progress=0}}
+     level(song.gain)
+     watch=setTimeout(check,400)
+     // Keep play() synchronous with the touch, even if warm-up hasn't finished.
+     const request=audio.play()
+     if(request?.then)request.then(onStart,fail)
+   }catch(err){fail(err)}
+ }
+ begin(clips.source(song.src))
 }
 function autoOrder(view){
  let [a,b]=state.log.length%2?[view.b,view.a]:[view.a,view.b]
@@ -283,7 +446,7 @@ function render(autoplay=false,prepared=null){
    c.number=state.log.length-prev;c.total=10
  }
  $('#arena').hidden=!!c.done;$('#result').hidden=!c.done
- if(c.done){endClock();trial=null;$('#board').innerHTML='';displayResult();return}
+ if(c.done){endClock();trial=null;$('#board').innerHTML='';displayResult();clips.prioritize(c);return}
  $('#result').innerHTML='';$('#board').classList.remove('busy')
  $('#headline').textContent=state.target!==null?'谁是你的第一？':state.log.length===MAIN-1?'最后一首，你选谁？':firstTitle
  $('#n').textContent=pad(c.number);$('#total').textContent=pad(c.total)
@@ -302,7 +465,7 @@ function render(autoplay=false,prepared=null){
  $('#board').innerHTML=card(c.a,'left')+vs+card(c.b,'right')
  getColor(c.a,0);getColor(c.b,1);fitTitles()
  $('#announce').textContent='第'+(state.log.length+1)+'场，'+tracks[c.a].title+'，对阵，'+tracks[c.b].title
- startTrial();if(autoplay)autoStart()
+ startTrial();clips.prioritize(c);if(autoplay)autoStart()
 }
 let particles=[],pf;
 function burst(x,y,count,win=false){
@@ -350,12 +513,7 @@ function choose(i,method='tap'){
  const upcoming=nextView()
  const ids=upcoming.done?[upcoming.rank[0]]:[upcoming.a,upcoming.b]
  for(const id of ids)imageFor(cardCover(id),'high')
- if(!upcoming.done&&state.auto&&!document.hidden&&!saveData){
-   // Reuse the same audio element when the next card appears. No play event
-   // is counted until the browser actually starts playback.
-   bufferedClip=preview(autoOrder(upcoming)[0],upcoming).src
-   audio.src=src(bufferedClip)
- }
+ clips.prioritize(upcoming)
  setTimeout(()=>{
    render(true,upcoming)
    if(state.results){window.scrollTo(0,0);sound('win',1,.8);burst(innerWidth/2,50,134,true)}
@@ -408,7 +566,7 @@ function closeSheet(){$('#sheet').close()}
 $('#closeBtn').onclick=closeSheet;$('#sheet').onclose=()=>{document.body.classList.remove('open');$('#content').replaceChildren();runClock()}
 $('#sheet').onclick=e=>{if(e.target===$('#sheet'))closeSheet()}
 function again(){
- openSheet('<h2 id="sheetTitle">重新抽签？</h2><p>新一局会保留 5 首必出曲，其他位置优先安排没遇到的歌。当前排名会重置，已保存的海报不受影响。</p><div class="ctaRow"><button id="stay" class="smallBtn">取消</button><button id="fresh" class="bigBtn">重新开始</button></div>')
+ openSheet('<h2 id="sheetTitle">重新开始？</h2><p>开始新一局会清空本局进度，已保存的海报不受影响。</p><div class="ctaRow"><button id="stay" class="smallBtn">取消</button><button id="fresh" class="bigBtn">重新开始</button></div>')
  $('#stay').onclick=closeSheet
  $('#fresh').onclick=()=>{
    closeSheet()
@@ -421,7 +579,7 @@ function again(){
 $('#helpBtn').setAttribute('aria-label','玩法说明')
 $('#helpBtn').onclick=()=>{
  if(locked)return
- openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点封面投票，点播放键听高潮片段。打开自动试听后，左右轮流先播。如果只有一首还没听满两秒，就先播它。随时可以选，手动切歌会停止本场连播。</p><div class="phases"><div><b>01–12</b>每场两首新歌</div><div><b>13–24</b>全部换对手，输过的也返场</div><div><b>25–32</b>争夺八强席位，决赛定榜首</div></div><h3>下一首怎么选？</h3><p>每局 24 首。新开局时有 5 首固定入选，其余 19 首结合你的选择和随机探索来抽取，部分热门曲更容易遇到。热度、相似度和试听时长都不计分。</p><h3>怎么排名？</h3><p>每首从 1500 分起步。赢过强手加分更多，输给强手扣分更少。两轮全胜的 6 首直接晋级。其余一胜一负的歌里，综合排名最高的一首直通，另两首争最后一个席位。八强起胜者晋级，最后一场的选择定榜首。其余名次结合交手结果和得分重排。</p><h3>没遇到想选的歌？</h3><p>点「提名加赛」，每次可选 1 至 3 首。主赛结束后按提名顺序挑战当前榜首，赢了就登顶。提名榜首时由第二名挑战。出榜后还可继续提名，或再选 10 场。</p><div class="feedbackSetting"><h3>匿名反馈</h3><button id="feedbackToggle" type="button" role="switch" aria-label="匿名回传选歌与试听" aria-describedby="feedbackDetails" hidden></button></div><p id="feedbackDetails">默认开启。通过 Supabase 东京区汇总每局随机编号、对阵与选择、试听、用时、撤回、提名、出榜和海报操作，帮助改进推荐。不上传署名、海报内容和搜索词。关闭后清除待发送记录，已发送记录会保留。关闭不影响游玩。</p><h3>点错了可以撤回</h3><p>键盘左右键选歌，Z 撤回。音效开关只控制操作提示音。'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
+ openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点播放键听片段，点封面选歌。打开「自动试听」后，两首歌会依次播放，随时可以切歌或投票。</p><div class="phases"><div><b>01–12</b>每场遇见两首歌</div><div><b>13–24</b>换个对手，输过的也返场</div><div><b>25–32</b>选出你的第一名</div></div><h3>没遇到心选歌曲？</h3><p>点「提名加赛」，一次最多选 3 首。主赛结束后，按提名顺序挑战榜首。出榜后也能继续提名。</p><h3>选错了？</h3><p>点「撤回上一场」就能重选。电脑上可用左右键选歌，按 Z 撤回。音效开关只控制操作提示音。</p><div class="feedbackSetting"><h3>匿名反馈</h3><button id="feedbackToggle" type="button" role="switch" aria-label="匿名回传选歌与试听" aria-describedby="feedbackDetails" hidden></button></div><p id="feedbackDetails">默认开启。通过 Supabase 东京区汇总每局随机编号、对阵与选择、试听、用时、撤回、提名、出榜和海报操作，帮助改进推荐。不上传署名、海报内容和搜索词。关闭后清除待发送记录，已发送记录会保留。关闭不影响游玩。</p><p>'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
  window.syncFeedbackSetting?.()
  $('#back').onclick=closeSheet;if($('#restart'))$('#restart').onclick=()=>{$('#sheet').addEventListener('close',again,{once:true});closeSheet()}
 }

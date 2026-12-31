@@ -295,3 +295,7 @@ dialog.records{width:min(94vw,520px)}
 #feedbackToggle:after{content:"";width:34px;height:20px;border-radius:16px;background:radial-gradient(circle at 10px center,#d7e8f4 6px,transparent 7px),#30435a}
 #feedbackToggle[aria-checked=true]{color:var(--accent)}
 #feedbackToggle[aria-checked=true]:after{background:radial-gradient(circle at 24px center,#07141f 6px,transparent 7px),var(--accent)}
+
+.spinLoad{display:block;width:17px;height:17px;border:2px solid currentColor;border-bottom-color:transparent;border-radius:50%;animation:spin .72s linear infinite}
+[aria-busy=true] .time{font:12px/1.2 system-ui,sans-serif;white-space:nowrap;color:var(--accent)}
+[aria-busy=true] .listen{box-shadow:0 0 0 3px #78cfff1c}
