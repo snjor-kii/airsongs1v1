@@ -25,7 +25,7 @@ function printSheet(type,game=current,person=state,getImage=cover){
  let r=3468
  for(let j=0;j<27000;j++){r=(Math.imul(1664525,r)+1013904223)>>>0;let xx=r%W;r=(Math.imul(1664525,r)+1013904223)>>>0;fill(xx,r%H,1.8,1.8,j%2?'#ffffff0e':'#00000016')}
  const nick=person.name.trim()
- txt('我最爱的艾热AIR歌曲',x-2,93,70,white,900,'left',696)
+ txt('艾热AIR SONG CUP',x-2,93,76,white,900,'left',704)
  num('TOP '+count,W-x,97,74,accent,'right',206)
  // The leading jacket and the first title share a single square.
  c.save();c.shadowColor='#00000046';c.shadowBlur=50;c.shadowOffsetY=23
@@ -114,7 +114,7 @@ async function posterAssets(ids,getImage){
 }
 function posterFileName(ids){
  const title=tracks[ids[0]].title.replace(/[\\/:*?"<>|]/g,'-')
- return '空气罐头_艾热AIR_'+title+'_Top'+ids.length+'.png'
+ return '艾热AIR_SONG_CUP_'+title+'_Top'+ids.length+'.png'
 }
 function downloadPoster(url,name){
  const a=document.createElement('a')
@@ -153,7 +153,7 @@ async function showPoster(){
  const wx=posterInWeChat
  const saveText=wx?'查看大图':'保存图片'
  const tip=wx?'长按海报，选择「保存图片」':'点图放大，可长按保存或转发给朋友'
- openSheet('<div class="posterBox"><div class="paperView"><img id="sheetImg" alt="我的艾热AIR歌曲排行榜"></div><div class="posterForm"><div class="eyebrow">AIRCANS / PLAYLIST</div><h2 id="sheetTitle">我的偏爱歌单</h2><p>选一个榜单长度，签上你的名字。</p><div class="tabs"><button aria-pressed="true">Top 10</button><button aria-pressed="false">Top 5</button><button aria-pressed="false">全部 '+current.rank.length+' 首</button></div><label class="labelRow">署名<input id="nickname" autocomplete="off" placeholder="选填 · 最多 12 字" value="'+esc(state.name)+'" maxlength="24"></label><div class="saveRow"><button id="shareBtn" class="smallBtn" hidden disabled>'+icon('share')+'分享图片</button><button id="download" class="bigBtn" disabled>'+saveText+'</button></div><div class="saveHint"><span class="status" role="status">正在生成海报…</span><button id="saveHelp" type="button" aria-expanded="false" aria-controls="saveOptions" hidden>保存失败？</button></div><div id="saveOptions" hidden><div id="saveNote" role="status">打开海报页，点右上角「···」用浏览器下载。链接包含这张海报的排名、署名和日期。</div><input id="saveLink" aria-label="海报链接" readonly hidden><div class="saveOptionsRow"><a id="posterPageLink" class="bigBtn">打开海报页</a><button id="copyPoster" class="smallBtn">复制链接</button></div></div></div></div>','poster')
+ openSheet('<div class="posterBox"><div class="paperView"><img id="sheetImg" alt="我的艾热AIR SONG CUP 排名"></div><div class="posterForm"><div class="eyebrow">AIRCANS / RESULTS</div><h2 id="sheetTitle">艾热AIR SONG CUP</h2><p>选一个榜单长度，签上你的名字。</p><div class="tabs"><button aria-pressed="true">Top 10</button><button aria-pressed="false">Top 5</button><button aria-pressed="false">全部 '+current.rank.length+' 首</button></div><label class="labelRow">署名<input id="nickname" autocomplete="off" placeholder="选填 · 最多 12 字" value="'+esc(state.name)+'" maxlength="24"></label><div class="saveRow"><button id="shareBtn" class="smallBtn" hidden disabled>'+icon('share')+'分享图片</button><button id="download" class="bigBtn" disabled>'+saveText+'</button></div><div class="saveHint"><span class="status" role="status">正在生成海报…</span><button id="saveHelp" type="button" aria-expanded="false" aria-controls="saveOptions" hidden>保存失败？</button></div><div id="saveOptions" hidden><div id="saveNote" role="status">打开海报页，点右上角「···」用浏览器下载。链接包含这张海报的排名、署名和日期。</div><input id="saveLink" aria-label="海报链接" readonly hidden><div class="saveOptionsRow"><a id="posterPageLink" class="bigBtn">打开海报页</a><button id="copyPoster" class="smallBtn">复制链接</button></div></div></div></div>','poster')
  const sheet=$('#sheet'),img=$('#sheetImg'),box=$('.paperView'),out=$('#download'),share=$('#shareBtn'),status=$('.status')
  const help=$('#saveHelp'),options=$('#saveOptions'),field=$('#saveLink'),note=$('#saveNote'),defaultNote=note.textContent
  const good=()=>stamp===sheetCount&&img.isConnected&&sheet.open
@@ -240,7 +240,7 @@ async function showPoster(){
  }
  share.onclick=async()=>{
    if(!file)return
-   try{await navigator.share({files:[file],title:'空气罐头 · 我最爱的艾热AIR歌曲'});record('share_image',{method:String(visibleIds.length)})}
+   try{await navigator.share({files:[file],title:'艾热AIR SONG CUP · 我的排名'});record('share_image',{method:String(visibleIds.length)})}
    catch(e){if(e.name!=='AbortError')status.textContent='当前浏览器不支持分享，请先保存图片'}
  }
  const tabs=$$('.tabs button')

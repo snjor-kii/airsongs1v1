@@ -1,4 +1,4 @@
-# 空气罐头 · 艾热AIR 偏爱榜
+# 空气罐头 · 艾热AIR SONG CUP
 
 [在线试玩](https://snjor-kii.github.io/airsongs1v1/) · [空气罐头曲库](https://aircans.top/#music)
 
@@ -24,7 +24,7 @@
 
 - `index.html`、`style.css` 和 `app.js` 负责界面、试听、逐句歌词与进度。
 - `match.js` 根据每局种子与过往选择生成配对，用正则化的 Bradley–Terry 模型和胜负关系排位。
-- `poster.js` 在浏览器内生成偏爱榜图片。
+- `poster.js` 在浏览器内生成 SONG CUP 排名海报。
 - `tracks.js` 记录片段信息、标签、相对时间轴与波形。带有 `bakedFade: true` 的音频已在导出时淡出，播放器不会叠加第二次淡出。
 - `feedback.js` 管理回传开关、发送队列与断网重试。
 - `assets/` 存放原封面、品牌标志和字体，`media/` 存放试听片段和操作音效。

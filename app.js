@@ -485,7 +485,7 @@ function render(autoplay=false,prepared=null){
  $('#undoBtn').disabled=!state.log.length||(state.target!==null&&state.log.length===state.batchStart)
  $('#seeRank').textContent=state.target!==null?'结束加赛':'看榜单'
  $('#actions').classList.toggle('extended',state.log.length>=MAIN)
- $('.hint').textContent=state.target!==null?'胜者登上榜首':state.log.length===MAIN-1?(state.pins.length?'选出榜首，接着加赛':'最后一选，揭晓你的偏爱榜'):c.number===c.total?'再选一次，更新偏爱榜':'点封面选歌，点播放试听'
+ $('.hint').textContent=state.target!==null?'胜者登上榜首':state.log.length===MAIN-1?(state.pins.length?'选出榜首，接着加赛':'最后一选，揭晓 SONG CUP 冠军'):c.number===c.total?'再选一次，更新 SONG CUP 排名':'点封面选歌，点播放试听'
  $('#board').innerHTML=card(c.a,'left')+vs+card(c.b,'right')
  getColor(c.a,0);getColor(c.b,1);fitTitles()
  $('#announce').textContent='第'+(state.log.length+1)+'场，'+tracks[c.a].title+'，对阵，'+tracks[c.b].title
@@ -603,7 +603,7 @@ function again(){
 $('#helpBtn').setAttribute('aria-label','玩法说明')
 $('#helpBtn').onclick=()=>{
  if(locked)return
- openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点播放键听片段，点封面选歌。打开「自动试听」后，两首歌会依次播放，随时可以切歌或投票。</p><div class="phases"><div><b>01–12</b>每场遇见两首歌</div><div><b>13–24</b>换个对手，输过的也返场</div><div><b>25–32</b>选出你的第一名</div></div><h3>没遇到心选歌曲？</h3><p>点「提名加赛」，一次最多选 3 首。主赛结束后，按提名顺序挑战榜首。出榜后也能继续提名。</p><h3>选错了？</h3><p>点「撤回上一场」就能重选。电脑上可用左右键选歌，按 Z 撤回。音效开关只控制操作提示音。</p><p>'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="feedbackSetting"><h3>匿名反馈</h3><button id="feedbackToggle" type="button" role="switch" aria-label="匿名回传选歌与试听" aria-describedby="feedbackDetails" hidden></button></div><p id="feedbackDetails">匿名上传选歌、试听等记录，帮助改进推荐，可随时关闭。</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
+ openSheet('<div class="eyebrow">SONG CUP / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点播放键听片段，点封面选歌。打开「自动试听」后，两首歌会依次播放，随时可以切歌或投票。</p><div class="phases"><div><b>01–12</b>每场遇见两首歌</div><div><b>13–24</b>换个对手，输过的也返场</div><div><b>25–32</b>选出你的第一名</div></div><h3>没遇到心选歌曲？</h3><p>点「提名加赛」，一次最多选 3 首。主赛结束后，按提名顺序挑战榜首。出榜后也能继续提名。</p><h3>选错了？</h3><p>点「撤回上一场」就能重选。电脑上可用左右键选歌，按 Z 撤回。音效开关只控制操作提示音。</p><p>'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="feedbackSetting"><h3>匿名反馈</h3><button id="feedbackToggle" type="button" role="switch" aria-label="匿名回传选歌与试听" aria-describedby="feedbackDetails" hidden></button></div><p id="feedbackDetails">匿名上传选歌、试听等记录，帮助改进推荐，可随时关闭。</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
  window.syncFeedbackSetting?.()
  $('#back').onclick=closeSheet;if($('#restart'))$('#restart').onclick=()=>{$('#sheet').addEventListener('close',again,{once:true});closeSheet()}
 }
@@ -612,7 +612,7 @@ function loadPoster(){
  if(typeof window.showPoster==='function')return Promise.resolve()
  if(!posterModule)posterModule=new Promise((ok,fail)=>{
    const script=document.createElement('script')
-   script.src='poster.js?v=p69-9'
+   script.src='poster.js?v=p77-3'
    script.onload=ok
    script.onerror=()=>{posterModule=null;script.remove();fail(Error('poster unavailable'))}
    document.head.appendChild(script)
@@ -640,11 +640,11 @@ function displayResult(){
     return '<div class="listItem"><b>'+pad(k+1)+'</b><img alt="" src="'+src(smallCover(i))+'"><div><strong>'+tracks[i].title+tag+'</strong><small>'+tracks[i].album+'</small></div><div class="listTools">'+(k===0?'':player(i,true))+'<a target="_blank" rel="noopener noreferrer" href="'+tracks[i].link+'">'+(!tracks[i].link.includes('aircans.top')?'听全曲':'去曲库')+'</a></div></div>'
  }
  const note=last.target!=null&&count-previous>1?'加赛 '+(count-previous)+' 首，《'+s.title+'》排第一。':last.target!=null?'《'+tracks[last.target].title+'》'+(!before.rows[last.target].games?'首次上榜，第 '+(rows[last.target].pos+1)+' 名。':before.rows[last.target].pos===rows[last.target].pos?'仍在第 '+(rows[last.target].pos+1)+' 名。':'从第 '+(before.rows[last.target].pos+1)+' 名到第 '+(rows[last.target].pos+1)+' 名。'):before?(before.rank[0]!==top?'《'+s.title+'》新登榜首。':'《'+s.title+'》守住了第一。'):('《'+s.title+'》是你的第一。')
- $('#result').innerHTML='<section class="resultMain"><div class="champion"><div class="eyebrow">MY NO. 1</div><h2>我的本命曲</h2>'+art(top)+'<h3>'+s.title+'</h3><p>'+s.artist+'</p>'+player(top)+'</div><div class="recap"><h2>我的偏爱榜 <em>TOP 5</em></h2><p>'+count+' 次选择 · '+note+'</p><div class="toplist">'+rank.slice(0,5).map(mini).join('')+'</div><div class="resultButtons"><button id="posterBtn" class="bigBtn">'+icon('camera')+'生成海报</button><button id="extend" class="smallBtn">再选 '+toGo+' 场</button></div><button id="nominate"><span>没遇到自己的心选歌曲？</span><b>提名加赛 ›</b></button><div class="lower"><button id="history">完整排名</button><button id="lastVote">撤回上一场</button><button id="again">重新开始</button></div></div></section>'
+ $('#result').innerHTML='<section class="resultMain"><div class="champion"><div class="eyebrow">MY NO. 1</div><h2>我的本命曲</h2>'+art(top)+'<h3>'+s.title+'</h3><p>'+s.artist+'</p>'+player(top)+'</div><div class="recap"><h2>SONG CUP <em>TOP 5</em></h2><p>'+count+' 次选择 · '+note+'</p><div class="toplist">'+rank.slice(0,5).map(mini).join('')+'</div><div class="resultButtons"><button id="posterBtn" class="bigBtn">'+icon('camera')+'生成海报</button><button id="extend" class="smallBtn">再选 '+toGo+' 场</button></div><button id="nominate"><span>没遇到自己的心选歌曲？</span><b>提名加赛 ›</b></button><div class="lower"><button id="history">完整排名</button><button id="lastVote">撤回上一场</button><button id="again">重新开始</button></div></div></section>'
  if(!saveData)loadPoster().catch(()=>{})
  $('#posterBtn').onclick=openPoster;$('#lastVote').onclick=undo;$('#again').onclick=again;$('#extend').onclick=()=>resume()
  $('#nominate').onclick=()=>nominate(false);$('#history').onclick=review
- $('#announce').textContent='我的偏爱榜第一名，'+s.title
+ $('#announce').textContent='艾热AIR SONG CUP 第一名，'+s.title
 }
 // Compare normalised titles. A partial match is offered, never selected silently.
 function keyFor(s){
@@ -712,7 +712,7 @@ function nominate(inPlay=false){
  input.value='';find()
 }
 function review(){
- openSheet('<div class="eyebrow">AIRCANS / MY PLAYLIST</div><h2 id="sheetTitle">我的完整排名</h2><p>已出场 '+current.rank.length+' 首。想再比一次，点歌名旁的「加赛」。</p><div id="whole">'+current.rank.map((i,j)=>'<div class="listItem"><b>'+pad(j+1)+'</b><img loading="lazy" decoding="async" src="'+src(smallCover(i))+'" alt=""><div><strong>'+tracks[i].title+'</strong><small>'+tracks[i].artist+'</small></div><button data-retry="'+i+'">加赛</button></div>').join('')+'</div>','records')
+ openSheet('<div class="eyebrow">SONG CUP / FULL RANKING</div><h2 id="sheetTitle">我的完整排名</h2><p>已出场 '+current.rank.length+' 首。想再比一次，点歌名旁的「加赛」。</p><div id="whole">'+current.rank.map((i,j)=>'<div class="listItem"><b>'+pad(j+1)+'</b><img loading="lazy" decoding="async" src="'+src(smallCover(i))+'" alt=""><div><strong>'+tracks[i].title+'</strong><small>'+tracks[i].artist+'</small></div><button data-retry="'+i+'">加赛</button></div>').join('')+'</div>','records')
  $('#whole').onclick=e=>{const b=e.target.closest('[data-retry]');if(b){const i=+b.dataset.retry;resume([i],'rank')}}
 }
 state.auto=false;save();showSound();render();document.fonts.ready.then(fitTitles)

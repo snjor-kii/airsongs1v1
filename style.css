@@ -343,3 +343,10 @@ dialog.records{width:min(94vw,520px)}
 #saveOriginal{flex:none;font-size:15px;height:45px;padding:0 22px}
 #posterHint{color:#bdd0e2;line-height:1.6;font-size:14px;margin:12px 0 16px}
 #standalonePoster{display:block;width:100%;height:auto;margin:0 auto}
+
+/* One lockup for play, results, and the portable poster page. */
+.headtitle{display:inline-flex;align-items:center;gap:.54em;font-weight:750;line-height:1.12;letter-spacing:.01em}
+.headtitle b{margin:0;font:400 1.35em/1 Deck,sans-serif;letter-spacing:.055em;color:#bce2ff;transform:skew(-7deg)}
+.recap h2{display:flex;align-items:baseline;gap:10px;font-weight:900;letter-spacing:-.025em}
+.recap h2 em{margin:0;letter-spacing:.035em}
+@media(max-width:380px){.headtitle{gap:.36em}.headtitle b{font-size:1.26em}.shell header{gap:7px}}
