@@ -44,7 +44,7 @@ window.addEventListener('pageshow',runClock)
 let persist=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{persist=false}}
 
-function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:69,guaranteedFrom:0,draws:[],carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
+function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:69,guaranteedFrom:0,popularFrom:0,draws:[],carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
 function getGame(){
  try{
    const s=JSON.parse(localStorage.getItem(KEY))
@@ -66,6 +66,8 @@ function getGame(){
        s.guaranteedFrom=s.log.length?Math.min(s.log.length+1,12):0
        if(!s.log.length)s.draws=[]
      }
+     // Keep the current pair and make undo reproduce pre-update draws.
+     if(!Number.isInteger(s.popularFrom))s.popularFrom=s.log.length?Math.min(s.log.length+1,12):0
      return s
    }
    const next=fresh()
@@ -267,7 +269,7 @@ function fitTitles(){
 window.addEventListener('resize',fitTitles)
 const firstTitle=$('#headline').innerHTML
 
-function nextView(){return state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(drawPool(),state.seed,state.log,state.target,state.carry,state.guaranteedFrom)}
+function nextView(){return state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(drawPool(),state.seed,state.log,state.target,state.carry,state.guaranteedFrom,state.popularFrom)}
 function render(autoplay=false,prepared=null){
  silence();token++;locked=false;showSound()
  current=prepared||nextView()
@@ -417,7 +419,7 @@ function again(){
 $('#helpBtn').setAttribute('aria-label','玩法说明')
 $('#helpBtn').onclick=()=>{
  if(locked)return
- openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点封面投票，点播放键听高潮片段。打开自动试听后，左右轮流先播。如果只有一首还没听满两秒，就先播它。随时可以选，手动切歌会停止本场连播。</p><div class="phases"><div><b>01–12</b>每场两首新歌</div><div><b>13–24</b>全部换对手，输过的也返场</div><div><b>25–32</b>争夺八强席位，决赛定榜首</div></div><h3>下一首怎么选？</h3><p>每局 24 首。新开局时有 5 首固定入选，其余 19 首结合你的选择和随机探索来抽取。相似度只影响配对，试听时长和热度都不计分。</p><h3>怎么排名？</h3><p>每首从 1500 分起步。赢过强手加分更多，输给强手扣分更少。两轮全胜的 6 首直接晋级。其余一胜一负的歌里，综合排名最高的一首直通，另两首争最后一个席位。八强起胜者晋级，最后一场的选择定榜首。其余名次结合交手结果和得分重排。</p><h3>没遇到想选的歌？</h3><p>点「提名加赛」，每次可选 1 至 3 首。主赛结束后按提名顺序挑战当前榜首，赢了就登顶。提名榜首时由第二名挑战。出榜后还可继续提名，或再选 10 场。</p><div class="feedbackSetting"><h3>匿名反馈</h3><button id="feedbackToggle" type="button" role="switch" aria-label="匿名回传选歌与试听" aria-describedby="feedbackDetails" hidden></button></div><p id="feedbackDetails">默认开启。通过 Supabase 东京区汇总每局随机编号、对阵与选择、试听、用时、撤回、提名、出榜和海报操作，帮助改进推荐。不上传署名、海报内容和搜索词。关闭后清除待发送记录，已发送记录会保留。关闭不影响游玩。</p><h3>点错了可以撤回</h3><p>键盘左右键选歌，Z 撤回。音效开关只控制操作提示音。'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
+ openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点封面投票，点播放键听高潮片段。打开自动试听后，左右轮流先播。如果只有一首还没听满两秒，就先播它。随时可以选，手动切歌会停止本场连播。</p><div class="phases"><div><b>01–12</b>每场两首新歌</div><div><b>13–24</b>全部换对手，输过的也返场</div><div><b>25–32</b>争夺八强席位，决赛定榜首</div></div><h3>下一首怎么选？</h3><p>每局 24 首。新开局时有 5 首固定入选，其余 19 首结合你的选择和随机探索来抽取，部分热门曲更容易遇到。热度、相似度和试听时长都不计分。</p><h3>怎么排名？</h3><p>每首从 1500 分起步。赢过强手加分更多，输给强手扣分更少。两轮全胜的 6 首直接晋级。其余一胜一负的歌里，综合排名最高的一首直通，另两首争最后一个席位。八强起胜者晋级，最后一场的选择定榜首。其余名次结合交手结果和得分重排。</p><h3>没遇到想选的歌？</h3><p>点「提名加赛」，每次可选 1 至 3 首。主赛结束后按提名顺序挑战当前榜首，赢了就登顶。提名榜首时由第二名挑战。出榜后还可继续提名，或再选 10 场。</p><div class="feedbackSetting"><h3>匿名反馈</h3><button id="feedbackToggle" type="button" role="switch" aria-label="匿名回传选歌与试听" aria-describedby="feedbackDetails" hidden></button></div><p id="feedbackDetails">默认开启。通过 Supabase 东京区汇总每局随机编号、对阵与选择、试听、用时、撤回、提名、出榜和海报操作，帮助改进推荐。不上传署名、海报内容和搜索词。关闭后清除待发送记录，已发送记录会保留。关闭不影响游玩。</p><h3>点错了可以撤回</h3><p>键盘左右键选歌，Z 撤回。音效开关只控制操作提示音。'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
  window.syncFeedbackSetting?.()
  $('#back').onclick=closeSheet;if($('#restart'))$('#restart').onclick=()=>{$('#sheet').addEventListener('close',again,{once:true});closeSheet()}
 }

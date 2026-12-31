@@ -132,7 +132,11 @@ window.AirMatch=(()=>{
    }
    return slots
  }
- function next(tracks,seed,log,target=null,carry=[],guaranteedFrom=0){
+ // A log(2) bonus doubles relative weight in the Gumbel draw only.
+ // Never feed popularity into the profile, standings, or knockout bracket.
+ const popular=new Set(['星球坠落','乌云中'])
+ function drawBonus(title){return popular.has(title)?Math.log(2):0}
+ function next(tracks,seed,log,target=null,carry=[],guaranteedFrom=0,popularFrom=0){
    const n=tracks.length,k=log.length,{rank,rows}=standings(n,log,seed)
    const rand=random(seed+Math.imul(k+1,883))
    const build=(a,b,label,why)=>{
@@ -163,6 +167,7 @@ window.AirMatch=(()=>{
        const score=i=>{
          if(second!==null&&diff&&album(i)===album(second))return -Infinity
          const weight=(pending.has(i)?2.55:0)+.52*fresh(i)
+           +(k>=popularFrom?drawBonus(tracks[i].title):0)
            +(explore?0:(second===null?3.6:1.05)*pref[i])
            -(second===null?0:(explore?1.65:.48)*sim[second][i])
          return weight-Math.log(-Math.log(Math.max(1e-9,rand())))
