@@ -620,7 +620,7 @@ function loadPoster(){
  if(typeof window.showPoster==='function')return Promise.resolve()
  if(!posterModule)posterModule=new Promise((ok,fail)=>{
    const script=document.createElement('script')
-   script.src='poster.js?v=p77-4'
+   script.src='poster.js?v=p78-3'
    script.onload=ok
    script.onerror=()=>{posterModule=null;script.remove();fail(Error('poster unavailable'))}
    document.head.appendChild(script)

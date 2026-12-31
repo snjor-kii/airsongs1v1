@@ -25,13 +25,8 @@ function printSheet(type,game=current,person=state,getImage=cover){
  let r=3468
  for(let j=0;j<27000;j++){r=(Math.imul(1664525,r)+1013904223)>>>0;let xx=r%W;r=(Math.imul(1664525,r)+1013904223)>>>0;fill(xx,r%H,1.8,1.8,j%2?'#ffffff0e':'#00000016')}
  const nick=person.name.trim()
- const lockup=document.getElementById('cupMark')
- if(lockup?.naturalWidth)c.drawImage(lockup,x,26,546,118)
- else{
-   txt('艾热AIR SONG CUP',x,68,62,white,900,'left',646)
-   txt('R U M B L E   I N   T H E   A I R',x,123,25,accent,800,'left',575)
- }
- c.save();c.translate(W-x-4,86);c.transform(1,0,-.14,1,0,0)
+ txt('我最爱的艾热AIR歌曲',x-2,93,70,white,900,'left',696)
+ c.save();c.translate(W-x-4,86);c.transform(.91,0,-.14,1,0,0)
  const numWidth=count>9?89:48
  ;['#428ec9','#65b6ee',accent].forEach((color,j)=>fill(-numWidth-158+j*15,-18,9,40,color))
  txt('TOP',-numWidth-8,3,44,white,900,'right',103)
@@ -119,8 +114,6 @@ async function posterReady(image){
 async function posterAssets(ids,getImage){
  const images=ids.map((id,n)=>getImage(id,n===0))
  images.push(document.getElementById('aircansMark'))
- const mark=document.getElementById('cupMark')
- if(mark?.tagName==='IMG')await posterReady(mark).catch(()=>{})
  await Promise.all([...new Set(images)].map(posterReady))
  await document.fonts?.load('36px Deck').catch(()=>{})
 }
