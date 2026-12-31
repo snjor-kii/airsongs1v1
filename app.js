@@ -44,7 +44,7 @@ window.addEventListener('pageshow',runClock)
 let persist=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{persist=false}}
 
-function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:62,frozen:0,carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
+function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:69,draws:[],carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
 function getGame(){
  try{
    const s=JSON.parse(localStorage.getItem(KEY))
@@ -53,11 +53,14 @@ function getGame(){
    if(s&&Number.isInteger(s.seed)&&Array.isArray(s.log)&&s.log.every(g=>valid(g.a)&&valid(g.b)&&g.a!==g.b&&(g.a===g.w||g.b===g.w))&&
       Array.isArray(s.carry)&&s.carry.every(valid)&&Array.isArray(s.heard)&&s.heard.every(valid)&&typeof s.name==='string'&&typeof s.date==='string'&&(!s.results||s.log.length>=MAIN)&&list(s.pins)&&list(s.batch)&&
       (s.target===null||(valid(s.target)&&s.batchStart>=MAIN&&s.batch[s.log.length-s.batchStart]===s.target))){
-     // An existing 53-song draw keeps its visible pair and its undo history.
-     // The following draw immediately includes all new titles.
-     if(!s.edition){
-       s.edition=62
-       s.frozen=Math.min(s.log.length+1,12)
+     // Preserve already displayed pairs across append-only catalog releases.
+     if(!Array.isArray(s.draws)){
+       s.draws=Array(s.frozen||0).fill(53)
+     }
+     if(s.edition!==tracks.length){
+       const until=Math.min(12,s.log.length+1)
+       while(s.draws.length<until)s.draws.push(s.edition||53)
+       s.edition=tracks.length
      }
      return s
    }
@@ -77,7 +80,18 @@ function getGame(){
  }catch{}
  return fresh()
 }
-const previousTracks=tracks.slice(0,53)
+const oldPools=new Map()
+function drawPool(){
+ const size=state.draws?.[state.log.length]
+ if(!size||size>=tracks.length||size<24)return tracks
+ if(!oldPools.has(size))oldPools.set(size,tracks.slice(0,size))
+ return oldPools.get(size)
+}
+function preview(i){
+ const song=tracks[i]
+ if(!song.previousClip||current.done||!(current.rows[i]?.games%2))return song
+ return {...song,...song.previousClip}
+}
 let state=getGame(),current,locked=false,toastTimer=0,coverImgs={},token=0;
 function message(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2100)}
 function cover(i,label=false){let key=label&&tracks[i].labelArt||tracks[i].cover;if(!coverImgs[key]){const pic=new Image();pic.src=src(key);coverImgs[key]=pic}return coverImgs[key]}
@@ -150,7 +164,7 @@ function idleUI(){
  for(const el of $$('.playing')){
   el.classList.remove('playing')
   const btn=el.querySelector('[data-play]'); if(!btn)continue
-  const song=tracks[+btn.dataset.play];btn.querySelector('.listen').innerHTML=icon('play');btn.setAttribute('aria-label','试听《'+song.title+'》')
+  const song=preview(+btn.dataset.play);btn.querySelector('.listen').innerHTML=icon('play');btn.setAttribute('aria-label','试听《'+song.title+'》')
   const time=btn.querySelector('.time');if(time)time.textContent=clock(song.duration)
   for(const b of btn.querySelectorAll('.lit'))b.classList.remove('lit')
  }
@@ -162,7 +176,7 @@ function play(i,seq=false){
  if(locked)return;
  unlock();if(active===i&&!seq){silence();return}silence(!seq);
  const button=$('[data-play="'+i+'"]');if(!button)return
- const song=tracks[i],my=playSeq;active=i;button.closest('.deck,.listItem,.champion').classList.add('playing')
+ const song=preview(i),my=playSeq;active=i;button.closest('.deck,.listItem,.champion').classList.add('playing')
  const bars=Array.from(button.querySelectorAll('.wave i')),sub=button.querySelector('.time')
  button.querySelector('.listen').innerHTML=icon('pause');button.setAttribute('aria-label','暂停《'+song.title+'》')
  audio.src=src(song.src);level(.001);audio.currentTime=0
@@ -192,7 +206,7 @@ function autoStart(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()})
 window.addEventListener('pagehide',()=>silence())
 function player(i,small=false){
- const s=tracks[i]
+ const s=preview(i)
  return '<button class="'+(small?'listPlay':'preview')+'" data-play="'+i+'" aria-label="试听《'+s.title+'》"><span class="listen">'+icon('play')+'</span>'+(small?'':'<span class="wave" aria-hidden="true">'+s.bars.map(h=>'<i style="height:'+h+'px"></i>').join('')+'</span><span class="time">'+clock(s.duration)+'</span>')+'</button>'
 }
 function art(i){
@@ -216,7 +230,7 @@ const firstTitle=$('#headline').innerHTML
 
 function render(autoplay=false){
  silence();token++;locked=false;showSound()
- current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(state.log.length<state.frozen?previousTracks:tracks,state.seed,state.log,state.target,state.carry)
+ current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(drawPool(),state.seed,state.log,state.target,state.carry)
  const c=current
  if(!c.done&&c.rows.length<tracks.length)c.rows=AirMatch.standings(tracks.length,state.log,state.seed).rows
  if(!c.done&&state.target!==null){c.number=state.log.length-state.batchStart+1;c.total=state.batch.length;c.label='提名加赛'}
