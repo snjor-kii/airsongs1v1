@@ -338,8 +338,11 @@ function play(i,seq=false){
    }
    if(t>=2&&!state.heard.includes(i)){state.heard.push(i);save()}
    if(sync&&heard)sync(t)
-   if(t>0){
-     level(song.gain*Math.max(.001,Math.min(t/.06,1,(length-t)/(song.fade||(song.discOnly ? .56 : .30)))))
+   // New previews include the fade in their audio (including backup files).
+   // Leave their tails alone. Apply a gain envelope only to legacy clips.
+   if(!song.bakedFade&&t>0){
+     const tail=Math.max(0,Math.min(1,(length-t)/1.15))
+     level(song.gain*Math.min(t/.06,tail*tail*(3-2*tail)))
    }
    if(sub&&!waiting)sub.textContent=clock(length-t)
    const p=t/length;bars.forEach((b,k)=>b.classList.toggle('lit',k/bars.length<=p))
