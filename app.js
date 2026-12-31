@@ -184,7 +184,9 @@ const clips=(()=>{
    attempts.set(key,(attempts.get(key)||0)+1)
    retrieve(key,urgent,control.signal).catch(()=>{}).finally(()=>{
       clearTimeout(stop);running.delete(key)
-      if(!pool.has(key)&&attempts.get(key)<2)queue.push(key)
+      if(!pool.has(key)&&attempts.get(key)<2){
+        if(focus.includes(key))queue.unshift(key);else queue.push(key)
+      }
       pump()
    })
  }
@@ -300,14 +302,14 @@ function idleUI(){
 }
 function silence(wipe=true){
  playSeq++;clearTimeout(watch);cancelAnimationFrame(raf)
- audio.onended=audio.onerror=audio.onplaying=audio.onwaiting=audio.onstalled=null
+ audio.onended=audio.onerror=audio.onplaying=audio.onwaiting=audio.onstalled=audio.onloadedmetadata=null
  audio.pause();active=null;if(wipe)queue=[]
  idleUI();clips.busy(false)
 }
 function play(i,seq=false){
  if(locked)return
  unlock()
- if(active===i&&!seq){silence();return}
+ if(active===i&&!seq&&!audio.paused){silence();return}
  silence(!seq)
  const button=$('[data-play="'+i+'"]');if(!button)return
  const song=preview(i),my=playSeq,wrap=button.closest('.deck,.listItem,.champion')
@@ -336,7 +338,9 @@ function play(i,seq=false){
    }
    if(t>=2&&!state.heard.includes(i)){state.heard.push(i);save()}
    if(sync&&heard)sync(t)
-   if(t>0)level(song.gain*Math.max(.001,Math.min(t/.06,1,(length-t)/(song.fade||(song.discOnly ? .56 : .30)))))
+   if(t>0){
+     level(song.gain*Math.max(.001,Math.min(t/.06,1,(length-t)/(song.fade||(song.discOnly ? .56 : .30)))))
+   }
    if(sub&&!waiting)sub.textContent=clock(length-t)
    const p=t/length;bars.forEach((b,k)=>b.classList.toggle('lit',k/bars.length<=p))
    raf=requestAnimationFrame(draw)
@@ -346,7 +350,7 @@ function play(i,seq=false){
    const valid=()=>my===playSeq&&turn===attempt
    clearTimeout(watch);cancelAnimationFrame(raf)
    started=false;progress=resume;stamp=performance.now()
-   audio.onended=audio.onerror=audio.onplaying=audio.onwaiting=audio.onstalled=null
+   audio.onended=audio.onerror=audio.onplaying=audio.onwaiting=audio.onstalled=audio.onloadedmetadata=null
    audio.pause();buffering(true)
    function fail(err){
      if(!valid())return
@@ -372,7 +376,7 @@ function play(i,seq=false){
    function check(){
      if(!valid())return
      const elapsed=performance.now()-stamp
-     if(elapsed>(turn===1?3600:4800)){fail();return}
+     if(elapsed>(turn===1?3000:4200)){fail();return}
      if(elapsed>600)buffering(true)
      watch=setTimeout(check,400)
    }
@@ -381,7 +385,7 @@ function play(i,seq=false){
    audio.onerror=()=>{if(valid()&&audio.error)fail(audio.error)}
    audio.onwaiting=audio.onstalled=()=>{if(valid()&&audio.readyState<3)buffering(true)}
    try{
-     if(turn===1&&url===src(song.src)){
+     if(turn<3&&!url.startsWith('blob:')&&!heard){
        // The user tapped before the prefetch finished. Native streaming starts
        // now. Use the full local file if the stream is still waiting for data.
        clips.onReady(song.src,local=>{
@@ -389,7 +393,10 @@ function play(i,seq=false){
        })
      }
      audio.src=url
-     if(resume>0){try{audio.currentTime=resume}catch{progress=0}}
+     if(resume>0){
+       const seek=()=>{if(valid()){try{audio.currentTime=resume}catch{progress=0}}}
+       if(audio.readyState>=1)seek();else audio.onloadedmetadata=seek
+     }
      level(song.gain)
      watch=setTimeout(check,400)
      // Keep play() synchronous with the touch, even if warm-up hasn't finished.
