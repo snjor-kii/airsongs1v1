@@ -45,16 +45,29 @@ let persist=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{persist=false}}
 
 function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null}}
+const catalogCache=new Map()
+function roundPool(s,k){
+ if(![32,33].includes(s.priorSize)||!Number.isInteger(s.priorRounds)||k>=s.priorRounds||k>=24)return tracks
+ if(!catalogCache.has(s.priorSize))catalogCache.set(s.priorSize,tracks.slice(0,s.priorSize))
+ return catalogCache.get(s.priorSize)
+}
 function getGame(){
  try{
-   const s=JSON.parse(localStorage.getItem(KEY))
+   let s=JSON.parse(localStorage.getItem(KEY))
+   // Preserve earlier draws as well as each completed pick across an append-only catalog update.
+   if(!s)for(const size of [33,32]){
+     const old=JSON.parse(localStorage.getItem('aircans:personal:play1:'+tracks.slice(0,size).map(t=>t.title).join('|')))
+     if(!old?.log?.length)continue
+     s={...old,priorSize:size,priorRounds:Math.min(24,old.log.length+1)}
+     break
+   }
    const valid=i=>Number.isInteger(i)&&i>=0&&i<tracks.length
    if(s&&Number.isInteger(s.seed)&&Array.isArray(s.log)&&s.log.every(g=>valid(g.a)&&valid(g.b)&&g.a!==g.b&&(g.a===g.w||g.b===g.w))&&
       Array.isArray(s.carry)&&s.carry.every(valid)&&Array.isArray(s.heard)&&s.heard.every(valid)&&typeof s.name==='string'&&typeof s.date==='string'&&(!s.results||s.log.length>=24)&&(s.target===null||valid(s.target))){
       if(s.log.length<24){
         const past=[]
         for(const g of s.log){
-          const m=AirMatch.round(tracks,s.seed,past,null,s.carry)
+          const m=AirMatch.round(roundPool(s,past.length),s.seed,past,null,s.carry)
           if(g.a!==m.a||g.b!==m.b)throw Error('inconsistent history')
           past.push(g)
         }
@@ -202,7 +215,7 @@ const firstTitle=$('#headline').innerHTML
 
 function render(autoplay=false){
  silence();token++;locked=false;showSound()
- current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(tracks,state.seed,state.log,state.target,state.carry)
+ current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(roundPool(state,state.log.length),state.seed,state.log,state.target,state.carry)
  const c=current
  if(!c.done&&state.target!==null){c.number=1;c.total=1;c.label='提名加赛'}
  else if(!c.done&&state.log.length>=24){
