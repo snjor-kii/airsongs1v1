@@ -3,7 +3,7 @@
 (() => {
  const rpc='https://elfrcktoazwrdjgbdcad.supabase.co/rest/v1/rpc/send_duel_feedback'
  const publicKey='sb_publishable_JFAwW_sgHrWYn7wFjyEmlw_zqukW0xY'
- const version='p32.1', setting='aircans:duel:share', cache='aircans:duel:pending:'+version
+ const version='p33.1', setting='aircans:duel:share', cache='aircans:duel:pending:'+version
  const onlinePage=location.origin==='https://snjor-kii.github.io'&&location.pathname.startsWith('/airsongs1v1/')
  const toggle=document.querySelector('#feedbackToggle'),note=document.querySelector('#feedbackNote')
  const dnt=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'
@@ -49,7 +49,7 @@
    }catch{retry=wait;wait=Math.min(90000,wait*2)}
    finally{clearTimeout(timeout);busy=false;aborter=null;later(retry)}
  }
- const index=i=>Number.isInteger(i)&&i>=0&&i<32?i:null
+ const index=i=>Number.isInteger(i)&&i>=0&&i<tracks.length?i:null
  function store(e){
    if(!enabled)return
    const row={id:e.id,game:e.game,version,kind:e.type}

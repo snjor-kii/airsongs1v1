@@ -349,7 +349,7 @@ function nominate(){
    const {value,exact,matches}=songMatches(input.value)
    if(!value)matches.sort((a,b)=>Number(!!current.rows[a].games)-Number(!!current.rows[b].games))
    button.disabled=!(exact.length===1||value&&matches.length===1)
-   hint.textContent=!value?'试玩曲库 · 32 首':!matches.length?'这首暂时没加入试玩曲库。换个关键词，或看看这 32 首。':exact.length?'已找到，点加赛即可':'找到 '+matches.length+' 首，选择想提名的歌'
+   hint.textContent=!value?'试玩曲库 · '+tracks.length+' 首':!matches.length?'这首暂时没加入试玩曲库。换个关键词，或看看这 '+tracks.length+' 首。':exact.length?'已找到，点加赛即可':'找到 '+matches.length+' 首，选择想提名的歌'
    out.innerHTML=matches.length?matches.map(i=>'<button class="candidate" type="button" data-ask="'+i+'"><img src="'+src(tracks[i].cover)+'" alt=""><span><b>'+tracks[i].title+'</b><small>'+(current.rows[i].games?'':'未出场 · ')+tracks[i].artist+'</small></span><em>加赛 ›</em></button>').join(''):'<button id="allSongs" type="button" class="smallBtn">查看全部歌曲</button>'
    out.scrollTop=0
    if(!matches.length)$('#allSongs').onclick=()=>{input.value='';find();input.focus()}
