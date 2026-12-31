@@ -64,10 +64,13 @@ function printSheet(type){
    txt(s.artist,x+185,row+70,25,'#e6f3ffe0',500,'left',w-211)
  })
  const mark=document.getElementById('aircansMark'),stamp=document.createElement('canvas')
- stamp.width=450;stamp.height=155
- const m=stamp.getContext('2d');m.drawImage(mark,0,0,450,155)
- m.globalCompositeOperation='source-in';m.fillStyle=accent;m.fillRect(0,0,450,155)
- c.drawImage(stamp,x,end+39,188,65);txt('空气罐头',x+210,end+74,30,white,700)
+ // Preserve the original alpha mask and match the header's ice-blue ink.
+ stamp.width=480;stamp.height=165
+ const m=stamp.getContext('2d');m.drawImage(mark,0,0,stamp.width,stamp.height)
+ const ice=m.createLinearGradient(0,0,0,stamp.height)
+ ice.addColorStop(.13,'#edf7ff');ice.addColorStop(.49,'#cde7fa');ice.addColorStop(.89,'#96c4ec')
+ m.globalCompositeOperation='source-in';m.fillStyle=ice;m.fillRect(0,0,stamp.width,stamp.height)
+ c.drawImage(stamp,x-1,end+35,224,77)
  const date=state.date.replaceAll('-','.')
  if(nick)txt(nick+'   /   '+date,W-x,end+74,29,'#c9e3f8',500,'right',570)
  else num('AIRCANS.TOP     /     '+date,W-x,end+75,34,muted,'right')

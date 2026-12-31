@@ -4,6 +4,8 @@ const icon=(id)=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const pad=x=>String(x).padStart(2,'0'), clock=t=>'0:'+pad(Math.max(0,Math.ceil(t-.045)));
 const cut=(x,n=12)=>Array.from(x).slice(0,n).join(''), esc=x=>x.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const KEY='aircans:personal:swiss32:1', MAIN=AirMatch.FIRST, MAX_PICKS=3;
+// File previews cannot use a local CSS image mask in some browsers.
+if(/^https?:$/.test(location.protocol))$('.brand')?.classList.add('ice')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const src=file=>(window.LOCAL_FILES||{})[file]||file;
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
@@ -428,7 +430,7 @@ function loadPoster(){
  if(typeof window.showPoster==='function')return Promise.resolve()
  if(!posterModule)posterModule=new Promise((ok,fail)=>{
    const script=document.createElement('script')
-   script.src='poster.js?v=p69-2'
+   script.src='poster.js?v=p69-4'
    script.onload=ok
    script.onerror=()=>{posterModule=null;script.remove();fail(Error('poster unavailable'))}
    document.head.appendChild(script)

@@ -8,7 +8,11 @@ button,input,a{font:inherit;color:inherit}a{text-decoration:none}button{padding:
 .aura+div{left:78%;--color:#153355}#light:after{content:"";position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.43' d='M0 0h160v160H0z'/%3E%3C/svg%3E");opacity:.12;mix-blend-mode:screen}
 header,.brand,.controls,header button,.meter,.tally,#actions,#actions button,.preview,.listen,.saveRow,.smallBtn,.bigBtn,.listItem,.listTools,.tabs,.labelRow,.ctaRow{display:flex;align-items:center}
 header{height:var(--head);margin:env(safe-area-inset-top) clamp(30px,4.7vw,84px) 0;border-bottom:1px solid #ffffff16;gap:21px}
-.brand{flex:none}.brand img{width:clamp(120px,10.4vw,149px);height:auto;display:block;filter:invert(91%) sepia(13%) saturate(653%) hue-rotate(157deg) brightness(104%);transform:translateY(-1%)}
+.brand{flex:none;position:relative;transform:translateY(-1%)}.brand img{width:clamp(120px,10.4vw,149px);height:auto;display:block;filter:invert(93%)}
+@supports (mask-image:url("")) or (-webkit-mask-image:url("")){
+ .brand.ice img{opacity:0;filter:none}
+ .brand.ice::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#edf7ff 13%,#cde7fa 49%,#96c4ec 89%);-webkit-mask:url(assets/aircanslogo.webp) center/contain no-repeat;mask:url(assets/aircanslogo.webp) center/contain no-repeat}
+}
 .divider{height:23px;width:1px;background:#ffffff36}.headtitle{white-space:nowrap;font-size:16px;letter-spacing:.045em;font-weight:600}.headtitle b{margin:0 3px}
 .controls{margin-left:auto;gap:24px}.controls button{font-size:14px;gap:8px;min-height:44px;justify-content:center;color:#e8e9eb}.controls button[aria-pressed=false]{color:#b7b9be}
 #arena{min-height:calc(100svh - var(--head) - env(safe-area-inset-top));padding:clamp(16px,3svh,49px) 0 max(env(safe-area-inset-bottom),clamp(14px,2.6svh,40px));display:flex;flex-direction:column;align-items:center;justify-content:space-evenly}
