@@ -299,3 +299,38 @@ dialog.records{width:min(94vw,520px)}
 .spinLoad{display:block;width:17px;height:17px;border:2px solid currentColor;border-bottom-color:transparent;border-radius:50%;animation:spin .72s linear infinite}
 [aria-busy=true] .time{font:12px/1.2 system-ui,sans-serif;white-space:nowrap;color:var(--accent)}
 [aria-busy=true] .listen{box-shadow:0 0 0 3px #78cfff1c}
+
+/* Keep the image itself available to WeChat's native long-press menu. */
+#sheetImg,#standalonePoster{-webkit-touch-callout:default;pointer-events:auto;touch-action:auto;-webkit-user-select:auto;user-select:auto}
+.saveHint{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:0 9px;margin-top:10px;line-height:1.5}
+.saveHint .status{margin:0;min-height:0;color:#b9cde1;font-size:13px}
+#saveHelp{min-height:34px;color:#8fd8ff;font-size:13px;font-weight:600}
+#saveOptions{background:#112337;padding:14px;border-radius:14px;margin-top:7px;color:#c2d6e8;font-size:13px;line-height:1.6}
+.saveOptionsRow{display:flex;gap:8px;margin-top:10px}.saveOptionsRow>*{display:flex;align-items:center;justify-content:center;flex:1;min-width:0;height:42px;font-size:14px;padding:0 4px}
+#saveLink{display:block;width:100%;font-size:16px;line-height:1.5;margin-top:9px;background:#071421;border:1px solid #356186;border-radius:7px;padding:7px;color:#eff8ff}
+.poster.wechat .paperView{background:#07111c;cursor:zoom-in}
+.poster.wechat .paperView img{touch-action:auto}
+.poster.wechat.posterFocus .tabs,.poster.wechat.posterFocus .labelRow,.poster.wechat.posterFocus .posterForm>p,.poster.wechat.posterFocus .eyebrow{display:none}
+.poster.wechat.posterFocus .paperView.zoom img{width:100%;height:auto;max-width:100%}
+.poster.wechat.posterFocus .paperView{max-height:68vh;max-height:68svh}
+.poster.wechat.posterFocus .posterForm .saveRow{margin-top:0}
+.poster.wechat.posterFocus .posterForm h2{font-size:17px}
+@media(max-width:780px){
+ .poster.wechat.posterFocus{width:100vw;max-width:100vw;max-height:100vh;max-height:100dvh;border:0;border-radius:0}
+ .poster.wechat.posterFocus .inside{padding:0 0 max(12px,env(safe-area-inset-bottom))}
+ .poster.wechat.posterFocus .posterForm{padding-inline:16px}
+ .poster.wechat.posterFocus .paperView{border-radius:0;max-height:calc(100vh - 134px);max-height:calc(100dvh - 134px - env(safe-area-inset-bottom))}
+ .poster.wechat.posterFocus .paperView img{max-width:100%;width:100%;height:auto}
+ .poster.wechat.posterFocus #closeBtn{display:none}
+ .poster.wechat.posterFocus .saveRow button{height:44px}
+ .poster .saveHint .status{margin:0}
+ .poster .saveHint{margin-top:6px}
+}
+.posterPage{background:linear-gradient(160deg,#0b2237,#060d18 52%,#081626);min-height:100vh;padding:0 4vw max(28px,env(safe-area-inset-bottom))}
+.posterPage main{width:min(100%,580px);margin:auto}
+.posterPage header{margin-inline:0;gap:12px}
+.exportBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px}
+#posterSize{font:23px/1.2 Deck,sans-serif;letter-spacing:.035em;color:#badff5}
+#saveOriginal{flex:none;font-size:15px;height:45px;padding:0 22px}
+#posterHint{color:#bdd0e2;line-height:1.6;font-size:14px;margin:12px 0 16px}
+#standalonePoster{display:block;width:100%;height:auto;margin:0 auto}
