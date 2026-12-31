@@ -1,6 +1,6 @@
 'use strict';
 window.AirMatch=(()=>{
- const BASE=1500,UNIT=170,FIRST=24,STEP=10
+ const BASE=1500,UNIT=170,FIRST=32,STEP=10
  const other=g=>g.a===g.w?g.b:g.a
  const idPair=(a,b)=>a<b?a+'-'+b:b+'-'+a
  function random(seed){
@@ -59,6 +59,12 @@ window.AirMatch=(()=>{
      order.push(id);waiting.delete(id)
    }
    rank.splice(0,rank.length,...order.filter(i=>rows[i].games))
+   // The explicit final and subsequent direct challenges have the last word.
+   if(log.length>=FIRST){
+     let king=log[FIRST-1].w
+     for(const g of log.slice(FIRST))if(g.a===king||g.b===king)king=g.w
+     rank.splice(rank.indexOf(king),1);rank.unshift(king)
+   }
    for(const row of rows)if(!row.games)row.pos=-1
    rank.forEach((i,k)=>{rows[i].pos=k})
    return {rows,rank}
@@ -128,21 +134,22 @@ window.AirMatch=(()=>{
      return pick
    }
    if(k<12){
-     // Leave enough distinct sleeves for the remaining first appearances.
-     const stock=new Map()
-     for(const i of unseen)stock.set(album(i),(stock.get(album(i))||0)+1)
-     const slots=11-k
+     // Sample both places without replacement. A seeded lottery keeps a
+     // taste match likely but gives every unplayed title a chance.
      const explore=k<2||k===5||k===9
-     const pending=new Set(carry.filter(i=>!rows[i].games))
-     const pair=pairs(unseen,(a,b)=>{
-       let remaining=0
-       for(const [art,q] of stock)remaining+=Math.min(slots,q-(art===album(a))-(art===album(b)))
-       const diversity=1-sim[a][b],spread=fresh(a)+fresh(b)
-       const taste=explore?0:2.7*Math.max(pref[a],pref[b])+.68*Math.min(pref[a],pref[b])
-       const rare=explore?spread*.49+diversity*.55:spread*.27+diversity*.27
-       const bonus=(pending.has(a)+pending.has(b))*(pending.size>slots*2?7:pending.size>slots?5:.52)
-       return bonus+taste+rare+rand()*(explore?1.35:.49)-(album(a)===album(b)?9:0)-12*Math.max(0,2*slots-remaining)
-     })
+     const pending=new Set(carry)
+     const draw=(pool,second=null)=>{
+       const diff=pool.some(i=>second===null||album(i)!==album(second))
+       const score=i=>{
+         if(second!==null&&diff&&album(i)===album(second))return -Infinity
+         const weight=(pending.has(i)?2.55:0)+.52*fresh(i)
+           +(explore?0:(second===null?3.6:1.05)*pref[i])
+           -(second===null?0:(explore?1.65:.48)*sim[second][i])
+         return weight-Math.log(-Math.log(Math.max(1e-9,rand())))
+       }
+       return pool.map(i=>[i,score(i)]).sort((a,b)=>b[1]-a[1])[0][0]
+     }
+     const first=draw(unseen),pair=[first,draw(unseen.filter(i=>i!==first),first)]
      const card=build(...pair,k<2?'初见':'发现',explore?'试试不同的声音':'从没出场的歌里挑两首')
      card.route=explore?'探索':'偏好'
      card.suggest=explore||Math.abs(pref[card.a]-pref[card.b])<.0001?null:pref[card.a]>pref[card.b]?card.a:card.b
@@ -151,34 +158,52 @@ window.AirMatch=(()=>{
    const met=(a,b)=>rows[a].op.includes(b)
    const age=i=>k-rows[i].last
    const contrast=(a,b)=>(album(a)===album(b)?-1.8:0)+.35*(1-sim[a][b])
-   if(k<FIRST){
-     if(k===22){
-       // A second, independent comparison for the songs beaten by contenders.
-       const losers=rank.filter(i=>rows[i].loss===1)
-       const chance=i=>rows[i].lostTo.reduce((acc,j)=>Math.max(acc,6/(1+rows[j].pos)),0)
-       const pick=pairs(losers,(a,b)=>{
-         if(met(a,b))return -Infinity
-         return [a,b].reduce((val,i)=>val+chance(i)+1.3*pref[i]+(rows[i].games===1?2.2:0)
-           +.2*rows[i].wins-15*Math.max(0,4-age(i)),0)+contrast(a,b)+rand()*.32
-       })
-       return build(...pick,'返场','输给强手的歌再比一场')
-     }
-     const alive=rank.filter(i=>!rows[i].loss)
-     const pick=pairs(alive,(a,b)=>{
-       const gap=Math.min(age(a),age(b))
-       // Complete each level before repeating a winner. Prefer longer breaks.
-       return -100*(rows[a].games+rows[b].games)-20*Math.max(0,4-gap)
-         +.27*(age(a)+age(b))+contrast(a,b)-.6*Math.min(pref[a],pref[b])+rand()*.42
+   if(k<24){
+     // All 24 entries get an independent comparison against the same record.
+     // Alternate the two cohorts. Leave a different sleeve for the last pair.
+     const loss=k%2===0?1:0
+     const pool=rank.filter(i=>rows[i].games===1&&rows[i].loss===loss)
+     const pick=pairs(pool,(a,b)=>{
+       const rest=pool.filter(i=>i!==a&&i!==b)
+       const sameEnd=rest.length===2&&album(rest[0])===album(rest[1])
+       return .18*(age(a)+age(b))-.45*Math.abs(pref[a]-pref[b])
+         +contrast(a,b)+rand()*.65-(sameEnd?4:0)-15*Math.max(0,4-Math.min(age(a),age(b)))
      })
-     return build(...pick,k===23?'巅峰':k<18?'再遇':'交锋',k===23?'最后两首全胜歌曲':'你选过的歌换个对手')
+     return build(...pick,loss?'返场':'再遇','换个对手，再听一轮')
    }
-   const extra=(k-1-Math.max(23,log.map(g=>!!g.checkpoint).lastIndexOf(true)))%STEP
+   if(k<FIRST){
+     // Freeze qualification at 24. One place by strength of schedule, one
+     // by a play-in. Both first-round cohorts are represented in qualifying.
+     const qualifiers=standings(n,log.slice(0,24),seed)
+     const undefeated=qualifiers.rank.filter(i=>!qualifiers.rows[i].loss)
+     const split=qualifiers.rank.filter(i=>qualifiers.rows[i].wins===1)
+     const returning=new Set(log.slice(0,12).map(other))
+     const bye=split[0]
+     if(k===24){
+       const one=split[1],two=split.slice(2).find(i=>returning.has(i)!==returning.has(bye)&&!met(i,one))
+        ??split.slice(2).find(i=>!met(i,one))??split[2]
+       return build(one,two,'挑战','争夺最后一个八强席位')
+     }
+     const start=k<29?25:k<31?29:31
+     const seeds=start===25?[...undefeated,bye,log[24].w]:log.slice(start===29?25:29,start).map(g=>g.w)
+     const pool=seeds.filter(i=>rows[i].last<start)
+     // Look ahead one bracket level so that a rematch is avoided whenever possible.
+     const cost=(a,b)=>(met(a,b)?200:0)+(album(a)===album(b)?7:0)
+     function future(p){
+       if(!p.length)return 0
+       const [a,...rest]=p
+       return Math.min(...rest.map(b=>cost(a,b)+future(rest.filter(i=>i!==b))))
+     }
+     const pick=pairs(pool,(a,b)=>-cost(a,b)-future(pool.filter(i=>i!==a&&i!==b))-
+       .55*Math.abs(seeds.indexOf(a)+seeds.indexOf(b)-seeds.length+1)
+       -Math.max(0,2-Math.min(age(a),age(b)))*12+rand()*.2)
+     const m=build(...pick,k===31?'巅峰':k<29?'八强':'四强',k===31?'最后一选，定下榜首':'胜者进入下一轮')
+     m.route=k===31?'巅峰':'交锋'
+     return m
+   }
+   const extra=(k-1-Math.max(FIRST-1,log.map(g=>!!g.checkpoint).lastIndexOf(true)))%STEP
    if(target!==null){
-     const rivals=rank.filter(i=>i!==target)
-     // A nomination can challenge the leader. When the leader is nominated,
-     // let the highest placed available alternative challenge it instead.
-     const opponent=!rows[target].games?rivals[0]:(rivals.find(i=>!met(target,i)&&age(i)>1&&rows[i].pos<5)??rivals[0])
-     return build(target,opponent,'提名加赛','你提名的歌和榜单前列交手')
+     return build(target,rank.find(i=>i!==target),'提名加赛','挑战当前榜首')
    }
    if(unseen.length && extra<9){
      const cmp=(a,b)=>pref[b]-pref[a]+.33*(fresh(b)-fresh(a))

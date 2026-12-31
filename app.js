@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const icon=(id)=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const pad=x=>String(x).padStart(2,'0'), clock=t=>'0:'+pad(Math.max(0,Math.ceil(t-.045)));
 const cut=(x,n=12)=>Array.from(x).slice(0,n).join(''), esc=x=>x.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const KEY='aircans:personal:play1:'+tracks.map(t=>t.title).join('|');
+const KEY='aircans:personal:swiss32:1', MAIN=AirMatch.FIRST, MAX_PICKS=3;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const src=file=>(window.LOCAL_FILES||{})[file]||file;
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
@@ -44,36 +44,30 @@ window.addEventListener('pageshow',runClock)
 let persist=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{persist=false}}
 
-function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null}}
-const catalogCache=new Map()
-function roundPool(s,k){
- if(![32,33].includes(s.priorSize)||!Number.isInteger(s.priorRounds)||k>=s.priorRounds||k>=24)return tracks
- if(!catalogCache.has(s.priorSize))catalogCache.set(s.priorSize,tracks.slice(0,s.priorSize))
- return catalogCache.get(s.priorSize)
-}
+function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
 function getGame(){
  try{
-   let s=JSON.parse(localStorage.getItem(KEY))
-   // Preserve earlier draws as well as each completed pick across an append-only catalog update.
-   if(!s)for(const size of [33,32]){
+   const s=JSON.parse(localStorage.getItem(KEY))
+   const valid=i=>Number.isInteger(i)&&i>=0&&i<tracks.length
+   const list=a=>Array.isArray(a)&&a.length<=MAX_PICKS&&a.every(valid)&&new Set(a).size===a.length
+   if(s&&Number.isInteger(s.seed)&&Array.isArray(s.log)&&s.log.every(g=>valid(g.a)&&valid(g.b)&&g.a!==g.b&&(g.a===g.w||g.b===g.w))&&
+      Array.isArray(s.carry)&&s.carry.every(valid)&&Array.isArray(s.heard)&&s.heard.every(valid)&&typeof s.name==='string'&&typeof s.date==='string'&&(!s.results||s.log.length>=MAIN)&&list(s.pins)&&list(s.batch)&&
+      (s.target===null||(valid(s.target)&&s.batchStart>=MAIN&&s.batch[s.log.length-s.batchStart]===s.target))){
+     return s
+   }
+   const next=fresh()
+   // A 24-round bracket cannot resume inside the new draw. Retain its
+   // original save and prefer previously unseen titles in the first draw.
+   for(const size of [35,33,32]){
      const old=JSON.parse(localStorage.getItem('aircans:personal:play1:'+tracks.slice(0,size).map(t=>t.title).join('|')))
      if(!old?.log?.length)continue
-     s={...old,priorSize:size,priorRounds:Math.min(24,old.log.length+1)}
+     const used=new Set(old.log.flatMap(g=>[g.a,g.b]))
+     next.carry=tracks.map((_,i)=>i).filter(i=>!used.has(i))
+     next.fx=old.fx!==false
+     next.name=typeof old.name==='string'?old.name:''
      break
    }
-   const valid=i=>Number.isInteger(i)&&i>=0&&i<tracks.length
-   if(s&&Number.isInteger(s.seed)&&Array.isArray(s.log)&&s.log.every(g=>valid(g.a)&&valid(g.b)&&g.a!==g.b&&(g.a===g.w||g.b===g.w))&&
-      Array.isArray(s.carry)&&s.carry.every(valid)&&Array.isArray(s.heard)&&s.heard.every(valid)&&typeof s.name==='string'&&typeof s.date==='string'&&(!s.results||s.log.length>=24)&&(s.target===null||valid(s.target))){
-      if(s.log.length<24){
-        const past=[]
-        for(const g of s.log){
-          const m=AirMatch.round(roundPool(s,past.length),s.seed,past,null,s.carry)
-          if(g.a!==m.a||g.b!==m.b)throw Error('inconsistent history')
-          past.push(g)
-        }
-      }
-      return s
-   }
+   return next
  }catch{}
  return fresh()
 }
@@ -215,24 +209,29 @@ const firstTitle=$('#headline').innerHTML
 
 function render(autoplay=false){
  silence();token++;locked=false;showSound()
- current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(roundPool(state,state.log.length),state.seed,state.log,state.target,state.carry)
+ current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(tracks,state.seed,state.log,state.target,state.carry)
  const c=current
- if(!c.done&&state.target!==null){c.number=1;c.total=1;c.label='提名加赛'}
- else if(!c.done&&state.log.length>=24){
+ if(!c.done&&state.target!==null){c.number=state.log.length-state.batchStart+1;c.total=state.batch.length;c.label='提名加赛'}
+ else if(!c.done&&state.log.length>=MAIN){
    const prev=state.log.map(g=>!!g.checkpoint).lastIndexOf(true)
    c.number=state.log.length-prev;c.total=10
  }
  $('#arena').hidden=!!c.done;$('#result').hidden=!c.done
  if(c.done){endClock();trial=null;$('#board').innerHTML='';displayResult();return}
  $('#result').innerHTML='';$('#board').classList.remove('busy')
- $('#headline').innerHTML=state.log.length===23?firstTitle.replace('哪首更让你','哪首最让你'):firstTitle
+ $('#headline').textContent=state.target!==null?'谁是你的第一？':state.log.length===MAIN-1?'最后一首，你选谁？':firstTitle
  $('#n').textContent=pad(c.number);$('#total').textContent=pad(c.total)
- $('.tally').hidden=$('#progress').hidden=state.target!==null;$('#progress').innerHTML=Array.from({length:c.total},(_,j)=>'<i class="'+(j===c.number-1?'now':j<c.number-1?'past':'')+'"></i>').join('')
+ $('.tally').hidden=$('#progress').hidden=false;$('#progress').innerHTML=Array.from({length:c.total},(_,j)=>'<i class="'+(j===c.number-1?'now':j<c.number-1?'past':'')+'"></i>').join('')
  $('#stage').textContent=c.label;$('#progress').classList.toggle('lots',c.total>20)
  $('#undoBtn').disabled=!state.log.length
- $('#seeRank').hidden=state.log.length<24;$('#undoBtn').hidden=state.target!==null;$('#seeRank').textContent=state.target!==null?'返回榜单':'看榜单'
- $('#actions').classList.toggle('extended',state.log.length>=24)
- $('.hint').textContent=state.target!==null?'再选一次，更新偏爱榜':state.log.length===0?'点封面选歌，点播放试听':state.log.length===23?'最后一选，揭晓你的偏爱榜':c.number===c.total?'再选一次，更新偏爱榜':'点封面选歌，点播放试听'
+ $('#wish').hidden=state.log.length>=MAIN
+ wishCount()
+ $('#seeRank').hidden=state.log.length<MAIN
+ $('#undoBtn').hidden=false
+ $('#undoBtn').disabled=!state.log.length||(state.target!==null&&state.log.length===state.batchStart)
+ $('#seeRank').textContent=state.target!==null?'结束加赛':'看榜单'
+ $('#actions').classList.toggle('extended',state.log.length>=MAIN)
+ $('.hint').textContent=state.target!==null?'胜者登上榜首':state.log.length===MAIN-1?(state.pins.length?'选出榜首，接着加赛':'最后一选，揭晓你的偏爱榜'):c.number===c.total?'再选一次，更新偏爱榜':'点封面选歌，点播放试听'
  $('#board').innerHTML=card(c.a,'left')+vs+card(c.b,'right')
  getColor(c.a,0);getColor(c.b,1);fitTitles()
  $('#announce').textContent='第'+(state.log.length+1)+'场，'+tracks[c.a].title+'，对阵，'+tracks[c.b].title
@@ -263,10 +262,20 @@ function choose(i,method='tap'){
  let win=$('[data-pick="'+i+'"]').closest('.deck'),rect=win.querySelector('.jacket').getBoundingClientRect()
  $('#board').classList.add('busy');win.classList.add('won');$('.deck:not(.won)').classList.add('lost')
 
- state.log.push({a:current.a,b:current.b,w:i,label:current.label,why:current.why,target:state.target,event:recordPick(i,method),checkpoint:current.number===current.total})
- state.target=null
- state.results=current.number===current.total
- if(state.results){state.date=today();record('result',{k:state.log.length,king:AirMatch.standings(tracks.length,state.log,state.seed).rank[0]})}
+ const bonus=state.target!==null
+ const checkpoint=current.number===current.total
+ state.log.push({a:current.a,b:current.b,w:i,label:current.label,why:current.why,target:state.target,event:recordPick(i,method),checkpoint,
+   ...(bonus?{batch:state.batch.slice(),batchStart:state.batchStart}:{}),...(state.log.length===MAIN-1?{pins:state.pins.slice()}: {})})
+ state.target=bonus&&!checkpoint?state.batch[current.number]:null
+ state.results=checkpoint
+ if(checkpoint){
+   state.date=today()
+   record('result',{k:state.log.length,king:AirMatch.standings(tracks.length,state.log,state.seed).rank[0]})
+   if(state.log.length===MAIN&&state.pins.length){
+     beginBatch(state.pins)
+     state.pins=[]
+   }
+ }
  save()
  sound('pick',i===current.a?.96:1.08,.58);burst(rect.x+rect.width/2,rect.y+rect.height/2,30)
  if(state.fx&&navigator.vibrate){try{navigator.vibrate(14)}catch{}}
@@ -278,24 +287,36 @@ function choose(i,method='tap'){
 function today(){let d=new Date();return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')}
 function undo(){
  if(locked||!state.log.length)return
- if(state.target!==null){$('#seeRank').onclick();return}
+ if(state.target!==null&&state.log.length===state.batchStart)return
  silence();const g=state.log.pop();record('undo',{ref:g.event,k:state.log.length+1,a:g.a,b:g.b,w:g.w,label:g.label});state.target=g.target??null;state.results=false;state.date=''
+ state.batch=g.batch?.slice()||[];state.batchStart=g.batchStart||0
+ if(g.pins)state.pins=g.pins.slice()
  save();render();sound('tap',.86,.52);window.scrollTo(0,0)
 }
-function resume(target=null){
- if(locked)return
+function beginBatch(picks,method='search'){
+ state.batch=picks.slice();state.batchStart=state.log.length
+ state.results=false;state.target=picks[0]
+ picks.forEach((i,j)=>record('nominate',{i,k:state.batchStart+j+1,method}))
+}
+function resume(picks=null,method){
+ if(locked||!state.results)return
  if($('#sheet').open)closeSheet()
- if(target===null)record('continue',{k:state.log.length});state.results=false;state.target=target;save()
- sound('tap',1.07);render(true);window.scrollTo(0,0)
+ if(picks)beginBatch(picks,method)
+ else{record('continue',{k:state.log.length});state.results=false;state.target=null;state.batch=[]}
+ save();sound('tap',1.07);render(true);window.scrollTo(0,0)
 }
 $('#seeRank').onclick=()=>{
- if(locked||state.log.length<24)return
+ if(locked||state.log.length<MAIN)return
  const already=state.log.at(-1).checkpoint
  state.results=true;state.date=today();state.target=null;state.log.at(-1).checkpoint=true;if(!already)record('result',{k:state.log.length,king:current.rank[0]});save();render();window.scrollTo(0,0)
 }
 $('#board').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b)choose(+b.dataset.pick)})
 document.addEventListener('click',e=>{let b=e.target.closest('[data-play]');if(b)play(+b.dataset.play)})
 $('#undoBtn').onclick=undo;
+function wishCount(){
+ $('#wish').textContent=state.pins.length?'已提名 '+state.pins.length+'/3':'提名加赛'
+}
+$('#wish').onclick=()=>{if(!locked&&state.log.length<MAIN)nominate(true)}
 $('#sound').onclick=()=>{state.fx=!state.fx;if(!state.fx)Object.values(fx).forEach(a=>a.pause());else sound('tap');save();showSound()}
 $('#auto').onclick=()=>{if(locked)return;state.auto=!state.auto;save();showSound();if(state.auto){autoStart()}else silence()}
 document.addEventListener('keydown',e=>{
@@ -323,12 +344,12 @@ function again(){
 $('#helpBtn').setAttribute('aria-label','玩法说明')
 $('#helpBtn').onclick=()=>{
  if(locked)return
- openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点封面投票，点播放键听高潮片段。打开自动试听，两首歌会轮流播放，随时都能选。</p><div class="phases"><div><b>01–12</b>两首新歌，选你更喜欢的</div><div><b>13–22</b>选过的歌换个对手</div><div><b>23–24</b>返场争排名，最后一场定榜首</div></div><h3>下一首怎么选？</h3><p>先听两组不同的歌，再根据你选过的唱段推荐，穿插不同风格。相似度只影响配对，不会给歌加分。没出场的歌不排进榜单，可以提名或继续选。</p><h3>怎么排名？</h3><p>每首从 1500 分起步。赢过强手加分更多，输给强手扣分更少。每次选择都会重算之前的对局，试听时长、歌曲热度都不计分。交手结果优先，若出现循环胜负，再用分数帮忙排位。</p><h3>选完 24 场，生成偏爱榜</h3><p>想再选就继续，每多选 10 场更新一次榜单。加场时随时可以看榜，还可以输入歌名，提名一首再战。</p><h3>匿名反馈</h3><p>默认开启。通过 Supabase 东京区汇总每局随机编号、对阵与选择、试听、用时、撤回、提名、出榜和海报操作，帮助改进推荐。不上传署名、海报内容和输入的搜索词。可在页眉下方关闭，未发送记录会清除，已发送的记录会保留。关闭不影响游玩。</p><h3>点错了可以撤回</h3><p>键盘左右键选歌，Z 撤回。音效开关只控制操作提示音。'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
+ openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点封面投票，点播放键听高潮片段。打开自动试听后，左右轮流先播。如果只有一首还没听满两秒，就先播它。随时可以选，手动切歌会停止本场连播。</p><div class="phases"><div><b>01–12</b>每场两首新歌</div><div><b>13–24</b>全部换对手，输过的也返场</div><div><b>25–32</b>争夺八强席位，决赛定榜首</div></div><h3>下一首怎么选？</h3><p>每局抽 24 首。前两场随机探索，后面参考你选过的片段，穿插不同风格。相似度只影响配对，试听时长和热度都不计分。</p><h3>怎么排名？</h3><p>每首从 1500 分起步。赢过强手加分更多，输给强手扣分更少。两轮全胜的 6 首直接晋级。其余一胜一负的歌里，综合排名最高的一首直通，另两首争最后一个席位。八强起胜者晋级，最后一场的选择定榜首。其余名次结合交手结果和得分重排。</p><h3>没遇到想选的歌？</h3><p>点「提名加赛」，每次可选 1 至 3 首。主赛结束后按提名顺序挑战当前榜首，赢了就登顶。提名榜首时由第二名挑战。出榜后还可继续提名，或再选 10 场。</p><h3>匿名反馈</h3><p>默认开启。通过 Supabase 东京区汇总每局随机编号、对阵与选择、试听、用时、撤回、提名、出榜和海报操作，帮助改进推荐。不上传署名、海报内容和输入的搜索词。可在页眉下方关闭，未发送记录会清除，已发送的记录会保留。关闭不影响游玩。</p><h3>点错了可以撤回</h3><p>键盘左右键选歌，Z 撤回。音效开关只控制操作提示音。'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
  $('#back').onclick=closeSheet;if($('#restart'))$('#restart').onclick=()=>{$('#sheet').addEventListener('close',again,{once:true});closeSheet()}
 }
 function displayResult(){
  const {rank,rows}=current,top=rank[0],s=tracks[top],stats=rows[top],count=state.log.length
- const last=state.log.at(-1),previous=state.log.slice(0,-1).map(g=>g.checkpoint).lastIndexOf(true)+1;const before=count<=24?null:AirMatch.standings(tracks.length,state.log.slice(0,previous),state.seed)
+ const last=state.log.at(-1),previous=state.log.slice(0,-1).map(g=>g.checkpoint).lastIndexOf(true)+1;const before=count<=MAIN?null:AirMatch.standings(tracks.length,state.log.slice(0,previous),state.seed)
  const toGo=10
  getColor(top,0);getColor(top,1)
  const mini=(i,k)=>{
@@ -336,10 +357,10 @@ function displayResult(){
     const tag=isNew?'<span class="move rise">新</span>':change?'<span class="move '+(change>0?'rise':'')+'">'+(change>0?'↑':'↓')+Math.abs(change)+'</span>':''
     return '<div class="listItem"><b>'+pad(k+1)+'</b><img alt="" src="'+src(tracks[i].cover)+'"><div><strong>'+tracks[i].title+tag+'</strong><small>'+tracks[i].album+'</small></div><div class="listTools">'+(k===0?'':player(i,true))+'<a target="_blank" rel="noopener noreferrer" href="'+tracks[i].link+'">'+(!tracks[i].link.includes('aircans.top')?'听全曲':'去曲库')+'</a></div></div>'
  }
- const note=last.target!=null?'《'+tracks[last.target].title+'》'+(!before.rows[last.target].games?'首次上榜，第 '+(rows[last.target].pos+1)+' 名。':before.rows[last.target].pos===rows[last.target].pos?'仍在第 '+(rows[last.target].pos+1)+' 名。':'从第 '+(before.rows[last.target].pos+1)+' 名到第 '+(rows[last.target].pos+1)+' 名。'):before?(before.rank[0]!==top?'《'+s.title+'》新登榜首。':'《'+s.title+'》守住了第一。'):('《'+s.title+'》是你的第一。')
+ const note=last.target!=null&&count-previous>1?'加赛 '+(count-previous)+' 首，《'+s.title+'》排第一。':last.target!=null?'《'+tracks[last.target].title+'》'+(!before.rows[last.target].games?'首次上榜，第 '+(rows[last.target].pos+1)+' 名。':before.rows[last.target].pos===rows[last.target].pos?'仍在第 '+(rows[last.target].pos+1)+' 名。':'从第 '+(before.rows[last.target].pos+1)+' 名到第 '+(rows[last.target].pos+1)+' 名。'):before?(before.rank[0]!==top?'《'+s.title+'》新登榜首。':'《'+s.title+'》守住了第一。'):('《'+s.title+'》是你的第一。')
  $('#result').innerHTML='<section class="resultMain"><div class="champion"><div class="eyebrow">MY NO. 1</div><h2>我的本命曲</h2>'+art(top)+'<h3>'+s.title+'</h3><p>'+s.artist+'</p>'+player(top)+'</div><div class="recap"><h2>我的偏爱榜 <em>TOP 5</em></h2><p>'+count+' 次选择 · '+note+'</p><div class="toplist">'+rank.slice(0,5).map(mini).join('')+'</div><div class="resultButtons"><button id="posterBtn" class="bigBtn">'+icon('camera')+'生成海报</button><button id="extend" class="smallBtn">再选 '+toGo+' 场</button></div><button id="nominate"><span>没遇到自己的心选歌曲？</span><b>提名加赛 ›</b></button><div class="lower"><button id="history">完整排名</button><button id="lastVote">撤回上一场</button><button id="again">重新开始</button></div></div></section>'
  $('#posterBtn').onclick=showPoster;$('#lastVote').onclick=undo;$('#again').onclick=again;$('#extend').onclick=()=>resume()
- $('#nominate').onclick=nominate;$('#history').onclick=review
+ $('#nominate').onclick=()=>nominate(false);$('#history').onclick=review
  $('#announce').textContent='我的偏爱榜第一名，'+s.title
 }
 // Compare normalised titles. A partial match is offered, never selected silently.
@@ -354,22 +375,36 @@ function songMatches(input){
  const matches=source.filter(x=>!value||x.names.some(q=>q.includes(value))).map(x=>x.i)
  return {value,exact,matches:[...exact,...matches.filter(i=>!exact.includes(i))]}
 }
-function nominate(){
- openSheet('<div class="eyebrow">ONE MORE SONG</div><h2 id="sheetTitle">提名心选歌曲</h2><p>'+(current.rank.length<tracks.length?'还有 '+(tracks.length-current.rank.length)+' 首没遇到，提名就能挑战第一名。':'选一首挑战榜单前列。')+'选完立即回榜。</p><form id="findSong"><label class="searchbar">'+icon('search')+'<input id="query" type="search" enterkeyhint="search" placeholder="输入歌名或拼音首字母" autocomplete="off" aria-label="搜索歌曲" maxlength="60"></label><button type="submit" class="bigBtn" id="matchBtn" disabled>加赛</button></form><div id="matchesHint" role="status"></div><div id="pool"></div>','nominate')
- const input=$('#query'),out=$('#pool'),hint=$('#matchesHint'),button=$('#matchBtn')
+function nominate(inPlay=false){
+ const chosen=inPlay?state.pins.slice():[]
+ openSheet('<div class="eyebrow">ENCORE / <span id="nomCount"></span></div><h2 id="sheetTitle">提名心选歌曲</h2><p>'+(inPlay?'先选好，32 场结束后自动加赛。':'按选歌顺序，依次挑战当前榜首。')+'最多 3 首。</p><form id="findSong"><label class="searchbar">'+icon('search')+'<input id="query" type="search" enterkeyhint="search" placeholder="搜歌名或拼音首字母" autocomplete="off" aria-label="搜索歌曲" maxlength="60"></label></form><div id="selections"></div><div id="matchesHint" role="status"></div><div id="pool"></div><button type="button" class="bigBtn" id="matchBtn" disabled></button>','nominate')
+ const input=$('#query'),out=$('#pool'),hint=$('#matchesHint'),button=$('#matchBtn'),tray=$('#selections')
  let composing=false,started=false
- function find(){
-   const {value,exact,matches}=songMatches(input.value)
+ function find(reset=true){
+   const {value,exact,matches}=songMatches(input.value),full=chosen.length>=MAX_PICKS
    if(!value)matches.sort((a,b)=>Number(!!current.rows[a].games)-Number(!!current.rows[b].games))
-   button.disabled=!(exact.length===1||value&&matches.length===1)
-   hint.textContent=!value?'试玩曲库 · '+tracks.length+' 首':!matches.length?'这首暂时没加入试玩曲库。换个关键词，或看看这 '+tracks.length+' 首。':exact.length?'已找到，点加赛即可':'找到 '+matches.length+' 首，选择想提名的歌'
-   out.innerHTML=matches.length?matches.map(i=>'<button class="candidate" type="button" data-ask="'+i+'"><img src="'+src(tracks[i].cover)+'" alt=""><span><b>'+tracks[i].title+'</b><small>'+(current.rows[i].games?'':'未出场 · ')+tracks[i].artist+'</small></span><em>加赛 ›</em></button>').join(''):'<button id="allSongs" type="button" class="smallBtn">查看全部歌曲</button>'
-   out.scrollTop=0
+   const pos=out.scrollTop
+   $('#nomCount').textContent=chosen.length+' / '+MAX_PICKS
+   tray.innerHTML=chosen.map(i=>'<button type="button" data-drop="'+i+'" aria-label="移除《'+esc(tracks[i].title)+'》"><span>'+esc(tracks[i].title)+'</span>'+icon('close')+'</button>').join('')
+   button.disabled=!chosen.length&&!(inPlay&&state.pins.length)
+   button.textContent=chosen.length?(inPlay?'保存提名':'开始加赛')+' · '+chosen.length+' 首':inPlay&&state.pins.length?'清空提名':'请选择歌曲'
+   hint.textContent=full?'已选满 3 首，点上方歌名可移除':!value?'全部 '+tracks.length+' 首 · 未出场的歌优先':!matches.length?'暂时没有这首歌，试试其他关键词':exact.length?'找到了，点歌曲加入提名':'找到 '+matches.length+' 首'
+   out.innerHTML=matches.length?matches.map(i=>{
+     const selected=chosen.includes(i),played=current.rows[i].games
+     return '<button class="candidate" type="button" data-ask="'+i+'" aria-pressed="'+selected+'" '+(full&&!selected?'disabled':'')+'><img loading="lazy" src="'+src(tracks[i].cover)+'" alt=""><span><b>'+esc(tracks[i].title)+'</b><small>'+(!played?'未出场 · ':!inPlay&&current.rank[0]===i?'当前榜首 · ':'')+esc(tracks[i].artist)+'</small></span><em>'+(selected?icon('tick'):'＋')+'</em></button>'
+   }).join(''):'<button id="allSongs" type="button" class="smallBtn">查看全部歌曲</button>'
+   out.scrollTop=reset?0:pos
    if(!matches.length)$('#allSongs').onclick=()=>{input.value='';find();input.focus()}
  }
- function accept(i){
+ function toggle(i){
    if(started||locked||!tracks[i])return
-   started=true;record('nominate',{i,k:state.log.length+1,method:'search'});resume(i)
+   const at=chosen.indexOf(i)
+   if(at>=0)chosen.splice(at,1)
+   else if(chosen.length<MAX_PICKS)chosen.push(i)
+   else return
+   const reset=at<0&&!!input.value
+   if(reset)input.value=''
+   input.blur?.();find(reset);sound('tap',at<0?1.1:.92)
  }
  input.addEventListener('compositionstart',()=>{composing=true})
  input.addEventListener('compositionend',()=>{composing=false;find()})
@@ -377,16 +412,24 @@ function nominate(){
  $('#findSong').onsubmit=e=>{
    e.preventDefault();if(composing)return
    const {value,exact,matches}=songMatches(input.value)
-   if(exact.length===1)accept(exact[0])
-   else if(value&&matches.length===1)accept(matches[0])
+   const i=exact.length===1?exact[0]:value&&matches.length===1?matches[0]:null
+   if(i!==null&&!chosen.includes(i))toggle(i)
    else if(!matches.length)record('nominate_miss')
  }
- out.onclick=e=>{const b=e.target.closest('[data-ask]');if(b)accept(+b.dataset.ask)}
- find();input.focus({preventScroll:true})
+ out.onclick=e=>{const b=e.target.closest('[data-ask]');if(b)toggle(+b.dataset.ask)}
+ tray.onclick=e=>{const b=e.target.closest('[data-drop]');if(b)toggle(+b.dataset.drop)}
+ button.onclick=()=>{
+   if(started||locked||button.disabled)return
+   started=true
+   if(inPlay){
+     state.pins=chosen.slice();save();wishCount();closeSheet()
+     message(chosen.length?'已提名 '+chosen.length+' 首，主赛后加赛':'已清空提名')
+   }else resume(chosen)
+ }
+ input.value='';find()
 }
-
 function review(){
  openSheet('<div class="eyebrow">AIRCANS / MY PLAYLIST</div><h2 id="sheetTitle">我的完整排名</h2><p>已出场 '+current.rank.length+' 首。想再比一次，点歌名旁的「加赛」。</p><div id="whole">'+current.rank.map((i,j)=>'<div class="listItem"><b>'+pad(j+1)+'</b><img src="'+src(tracks[i].cover)+'" alt=""><div><strong>'+tracks[i].title+'</strong><small>'+tracks[i].artist+'</small></div><button data-retry="'+i+'">加赛</button></div>').join('')+'</div>','records')
- $('#whole').onclick=e=>{const b=e.target.closest('[data-retry]');if(b){const i=+b.dataset.retry;record('nominate',{i,k:state.log.length+1,method:'rank'});resume(i)}}
+ $('#whole').onclick=e=>{const b=e.target.closest('[data-retry]');if(b){const i=+b.dataset.retry;resume([i],'rank')}}
 }
 state.auto=false;save();showSound();render();document.fonts.ready.then(fitTitles)

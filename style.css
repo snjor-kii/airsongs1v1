@@ -253,3 +253,34 @@ dialog.records{width:min(94vw,520px)}
  .headtitle{font-size:11.5px}
  .tabs button{font-size:13px}
 }
+
+/* Two-song ballot and encore queue */
+#headline{transform:none;font-weight:800;letter-spacing:.025em;padding-left:.45em;-webkit-text-stroke:0;text-wrap:balance}
+#actions #wish{order:2;font-weight:650;color:var(--accent)}
+#actions #wish:before{content:'';width:1px;height:18px;background:var(--bd);margin-right:14px}
+#actions button{white-space:nowrap}
+.nominate .inside{display:flex;flex-direction:column;max-height:min(90svh,770px)}
+.nominate #findSong{margin:15px 0 9px}
+.nominate #pool{min-height:62px;max-height:42dvh;flex:1 1 auto;scrollbar-gutter:stable}
+.nominate #matchBtn{flex:none;margin-top:13px;min-height:46px;width:100%}
+.nominate #matchBtn:disabled{background:#1a2b40;color:#a2bbd3;opacity:1}
+.nominate .candidate[aria-pressed=true]{background:#15304a}
+.nominate .candidate em{display:grid;place-items:center;color:#9edbff;font-size:23px;width:28px;height:28px;border-radius:50%;background:#163251}
+.nominate .candidate[aria-pressed=true] em{background:var(--accent);color:#07141f}
+.nominate .candidate em svg{width:16px;height:16px}
+#selections{display:flex;gap:6px}
+#selections:empty{display:none}
+#selections button{min-width:0;flex:0 1 auto;display:flex;align-items:center;gap:6px;padding:8px 10px;margin:2px 0 4px;background:#133655;color:#c2e7ff;font-size:13px;border-radius:12px}
+#selections button span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#selections svg{flex:none;width:13px;height:13px}
+@media(max-width:600px){
+ #actions,#actions.extended{font-size:13px;gap:clamp(7px,3vw,14px)}
+ #actions button{gap:5px;min-height:44px}
+ #actions #wish:before,#actions #undoBtn:before,#actions.extended #seeRank:before{margin-right:clamp(1px,1.5vw,9px)}
+ #headline{font-size:min(7.4vw,5svh,36px)}
+ .nominate .inside{max-height:90dvh}
+ .nominate #matchesHint{font-size:12px}
+ .nominate .candidate{min-height:58px;padding-block:7px}
+}
+@media(max-width:380px){#actions svg{display:none}#actions #wish:before,#actions #undoBtn:before{margin-right:0}#actions{font-size:12px}}
+@media(max-height:560px){.nominate #findSong{margin:7px 0}.nominate .inside{max-height:94dvh}.nominate #matchBtn{margin-top:6px;height:42px;min-height:42px}.nominate #pool{min-height:54px}}
