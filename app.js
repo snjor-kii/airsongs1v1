@@ -44,7 +44,7 @@ window.addEventListener('pageshow',runClock)
 let persist=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{persist=false}}
 
-function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
+function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:62,frozen:0,carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
 function getGame(){
  try{
    const s=JSON.parse(localStorage.getItem(KEY))
@@ -53,6 +53,12 @@ function getGame(){
    if(s&&Number.isInteger(s.seed)&&Array.isArray(s.log)&&s.log.every(g=>valid(g.a)&&valid(g.b)&&g.a!==g.b&&(g.a===g.w||g.b===g.w))&&
       Array.isArray(s.carry)&&s.carry.every(valid)&&Array.isArray(s.heard)&&s.heard.every(valid)&&typeof s.name==='string'&&typeof s.date==='string'&&(!s.results||s.log.length>=MAIN)&&list(s.pins)&&list(s.batch)&&
       (s.target===null||(valid(s.target)&&s.batchStart>=MAIN&&s.batch[s.log.length-s.batchStart]===s.target))){
+     // An existing 53-song draw keeps its visible pair and its undo history.
+     // The following draw immediately includes all new titles.
+     if(!s.edition){
+       s.edition=62
+       s.frozen=Math.min(s.log.length+1,12)
+     }
      return s
    }
    const next=fresh()
@@ -71,6 +77,7 @@ function getGame(){
  }catch{}
  return fresh()
 }
+const previousTracks=tracks.slice(0,53)
 let state=getGame(),current,locked=false,toastTimer=0,coverImgs={},token=0;
 function message(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2100)}
 function cover(i,label=false){let key=label&&tracks[i].labelArt||tracks[i].cover;if(!coverImgs[key]){const pic=new Image();pic.src=src(key);coverImgs[key]=pic}return coverImgs[key]}
@@ -209,8 +216,9 @@ const firstTitle=$('#headline').innerHTML
 
 function render(autoplay=false){
  silence();token++;locked=false;showSound()
- current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(tracks,state.seed,state.log,state.target,state.carry)
+ current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(state.log.length<state.frozen?previousTracks:tracks,state.seed,state.log,state.target,state.carry)
  const c=current
+ if(!c.done&&c.rows.length<tracks.length)c.rows=AirMatch.standings(tracks.length,state.log,state.seed).rows
  if(!c.done&&state.target!==null){c.number=state.log.length-state.batchStart+1;c.total=state.batch.length;c.label='提名加赛'}
  else if(!c.done&&state.log.length>=MAIN){
    const prev=state.log.map(g=>!!g.checkpoint).lastIndexOf(true)

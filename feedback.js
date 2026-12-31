@@ -3,7 +3,7 @@
 (() => {
  const rpc='https://elfrcktoazwrdjgbdcad.supabase.co/rest/v1/rpc/send_duel_feedback'
  const publicKey='sb_publishable_JFAwW_sgHrWYn7wFjyEmlw_zqukW0xY'
- const version='p53.1', setting='aircans:duel:share', cache='aircans:duel:pending:'+version
+ const version='p62.1', setting='aircans:duel:share', cache='aircans:duel:pending:'+version
  const onlinePage=location.origin==='https://snjor-kii.github.io'&&location.pathname.startsWith('/airsongs1v1/')
  const toggle=document.querySelector('#feedbackToggle'),note=document.querySelector('#feedbackNote')
  const dnt=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'
