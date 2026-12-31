@@ -44,7 +44,7 @@ window.addEventListener('pageshow',runClock)
 let persist=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{persist=false}}
 
-function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:69,draws:[],carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
+function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:69,guaranteedFrom:0,draws:[],carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
 function getGame(){
  try{
    const s=JSON.parse(localStorage.getItem(KEY))
@@ -61,6 +61,10 @@ function getGame(){
        const until=Math.min(12,s.log.length+1)
        while(s.draws.length<until)s.draws.push(s.edition||53)
        s.edition=tracks.length
+     }
+     if(!Number.isInteger(s.guaranteedFrom)){
+       s.guaranteedFrom=s.log.length?Math.min(s.log.length+1,12):0
+       if(!s.log.length)s.draws=[]
      }
      return s
    }
@@ -87,26 +91,54 @@ function drawPool(){
  if(!oldPools.has(size))oldPools.set(size,tracks.slice(0,size))
  return oldPools.get(size)
 }
-function preview(i){
+function preview(i,view=current){
  const song=tracks[i]
- if(!song.previousClip||current.done||!(current.rows[i]?.games%2))return song
+ if(!song.previousClip||view.done||!(view.rows[i]?.games%2))return song
  return {...song,...song.previousClip}
 }
 let state=getGame(),current,locked=false,toastTimer=0,coverImgs={},token=0;
 function message(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2100)}
-function cover(i,label=false){let key=label&&tracks[i].labelArt||tracks[i].cover;if(!coverImgs[key]){const pic=new Image();pic.src=src(key);coverImgs[key]=pic}return coverImgs[key]}
+function smallCover(i){return tracks[i].thumb||tracks[i].cover}
+function cardCover(i){return tracks[i].labelArt||tracks[i].cover}
+function imageFor(key,priority='auto'){
+ if(!coverImgs[key]){
+   const pic=new Image()
+   pic.fetchPriority=priority
+   pic.decoding='async'
+   pic.onerror=()=>{if(coverImgs[key]===pic)delete coverImgs[key]}
+   pic.src=src(key)
+   coverImgs[key]=pic
+ }
+ return coverImgs[key]
+}
+function cover(i,hero=false){
+ const t=tracks[i]
+ return imageFor(hero?t.hd||t.cover:smallCover(i),hero?'high':'auto')
+}
 function getColor(id,side){
  // Keep the covers true to their source. Vary the blue light with each draw.
  const light=$$('.aura')[side],blues=['#14345b','#0a4169','#113763','#123756','#142f5d','#0c3957']
  light.style.setProperty('--color',blues[(id+side*2)%blues.length])
 }
-const fx={};for(const key of ['tap','pick','win']){fx[key]=new Audio(src('media/'+key+'.wav'));fx[key].preload='auto'}
+const fx={}
+function effect(key){
+ if(!fx[key])fx[key]=new Audio(src('media/'+key+'.wav'))
+ return fx[key]
+}
+const saveData=!!navigator.connection?.saveData
+window.addEventListener('load',()=>{
+ if(state.fx&&!saveData&&!state.results){
+   effect('pick').preload='auto'
+   effect('tap').preload='auto'
+ }
+},{once:true})
 function sound(type,rate=1,vol=.42){
  if(!state.fx)return;
- const a=fx[type];a.currentTime=0;a.volume=vol;a.playbackRate=rate;a.preservesPitch=false;a.play().catch(()=>{})
+ const a=effect(type);a.currentTime=0;a.volume=vol;a.playbackRate=rate;a.preservesPitch=false;a.play().catch(()=>{})
 }
 let audio=new Audio(),active=null,raf=0,playSeq=0,queue=[],context,node,vol;
 audio.preload='auto';
+let bufferedClip=null
 function unlock(){
  if(!window.AudioContext&&!window.webkitAudioContext)return;
  try{
@@ -179,7 +211,9 @@ function play(i,seq=false){
  const song=preview(i),my=playSeq;active=i;button.closest('.deck,.listItem,.champion').classList.add('playing')
  const bars=Array.from(button.querySelectorAll('.wave i')),sub=button.querySelector('.time')
  button.querySelector('.listen').innerHTML=icon('pause');button.setAttribute('aria-label','暂停《'+song.title+'》')
- audio.src=src(song.src);level(.001);audio.currentTime=0
+ if(bufferedClip!==song.src||audio.error)audio.src=src(song.src)
+ bufferedClip=null
+ level(.001);audio.currentTime=0
  const length=song.duration
  const sync=!current.done && !$("#sheet").open && song.lyrics?.length ? startLines(song) : null
  const next=()=>{if(my!==playSeq)return;silence(false);if(queue.length)play(queue.shift(),true)}
@@ -198,10 +232,15 @@ function play(i,seq=false){
  audio.onerror=fail;audio.onended=next
  audio.play().then(()=>{if(my===playSeq){heardPlay(i,seq);draw()}}).catch(fail)
 }
+function autoOrder(view){
+ let [a,b]=state.log.length%2?[view.b,view.a]:[view.a,view.b]
+ if(state.heard.includes(a)&&!state.heard.includes(b))[a,b]=[b,a]
+ return [a,b]
+}
 function autoStart(){
  if(current.done||!state.auto||document.hidden||$('#sheet').open)return
- let [a,b]=state.log.length%2?[current.b,current.a]:[current.a,current.b]
- if(state.heard.includes(a)&&!state.heard.includes(b))[a,b]=[b,a];queue=[b];play(a,true)
+ const [a,b]=autoOrder(current)
+ queue=[b];play(a,true)
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()})
 window.addEventListener('pagehide',()=>silence())
@@ -212,10 +251,10 @@ function player(i,small=false){
 function art(i){
  const song=tracks[i]
  if(song.discOnly){
-  const pic=src(song.labelArt||song.cover)
-  return '<span class="jacket out"><span class="disc"><span class="vinyl"><i class="rims"></i><img class="labelArt" alt="'+song.album+'原封面" src="'+pic+'" draggable="false"></span></span><span class="sleeve"><span class="check">'+icon('tick')+'</span></span></span>'
+  const pic=src(cardCover(i))
+  return '<span class="jacket out"><span class="disc"><span class="vinyl"><i class="rims"></i><img fetchpriority="high" decoding="async" class="labelArt" alt="'+song.album+'原封面" src="'+pic+'" draggable="false"></span></span><span class="sleeve"><span class="check">'+icon('tick')+'</span></span></span>'
  }
- return '<span class="jacket"><span class="disc"><span class="vinyl"><i class="rims"></i></span></span><span class="sleeve"><img alt="'+tracks[i].album+'原封面" src="'+src(tracks[i].cover)+'" draggable="false"><span class="check">'+icon('tick')+'</span></span></span>'
+ return '<span class="jacket"><span class="disc"><span class="vinyl"><i class="rims"></i></span></span><span class="sleeve"><img fetchpriority="high" decoding="async" alt="'+tracks[i].album+'原封面" src="'+src(cardCover(i))+'" draggable="false"><span class="check">'+icon('tick')+'</span></span></span>'
 }
 function card(i,side){
  const s=tracks[i]
@@ -228,9 +267,10 @@ function fitTitles(){
 window.addEventListener('resize',fitTitles)
 const firstTitle=$('#headline').innerHTML
 
-function render(autoplay=false){
+function nextView(){return state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(drawPool(),state.seed,state.log,state.target,state.carry,state.guaranteedFrom)}
+function render(autoplay=false,prepared=null){
  silence();token++;locked=false;showSound()
- current=state.results?{done:true,...AirMatch.standings(tracks.length,state.log,state.seed)}:AirMatch.round(drawPool(),state.seed,state.log,state.target,state.carry)
+ current=prepared||nextView()
  const c=current
  if(!c.done&&c.rows.length<tracks.length)c.rows=AirMatch.standings(tracks.length,state.log,state.seed).rows
  if(!c.done&&state.target!==null){c.number=state.log.length-state.batchStart+1;c.total=state.batch.length;c.label='提名加赛'}
@@ -244,6 +284,7 @@ function render(autoplay=false){
  $('#headline').textContent=state.target!==null?'谁是你的第一？':state.log.length===MAIN-1?'最后一首，你选谁？':firstTitle
  $('#n').textContent=pad(c.number);$('#total').textContent=pad(c.total)
  $('.tally').hidden=$('#progress').hidden=false;$('#progress').innerHTML=Array.from({length:c.total},(_,j)=>'<i class="'+(j===c.number-1?'now':j<c.number-1?'past':'')+'"></i>').join('')
+ if(c.number===c.total&&state.fx&&!saveData)effect('win').preload='auto'
  $('#stage').textContent=c.label;$('#progress').classList.toggle('lots',c.total>20)
  $('#undoBtn').disabled=!state.log.length
  $('#wish').hidden=state.log.length>=MAIN
@@ -301,8 +342,18 @@ function choose(i,method='tap'){
  save()
  sound('pick',i===current.a?.96:1.08,.58);burst(rect.x+rect.width/2,rect.y+rect.height/2,30)
  if(state.fx&&navigator.vibrate){try{navigator.vibrate(14)}catch{}}
+ // Fetch only the confirmed next pair during the pick animation.
+ const upcoming=nextView()
+ const ids=upcoming.done?[upcoming.rank[0]]:[upcoming.a,upcoming.b]
+ for(const id of ids)imageFor(cardCover(id),'high')
+ if(!upcoming.done&&state.auto&&!document.hidden&&!saveData){
+   // Reuse the same audio element when the next card appears. No play event
+   // is counted until the browser actually starts playback.
+   bufferedClip=preview(autoOrder(upcoming)[0],upcoming).src
+   audio.src=src(bufferedClip)
+ }
  setTimeout(()=>{
-   render(true)
+   render(true,upcoming)
    if(state.results){window.scrollTo(0,0);sound('win',1,.8);burst(innerWidth/2,50,134,true)}
  },reduced.matches?105:370)
 }
@@ -353,7 +404,7 @@ function closeSheet(){$('#sheet').close()}
 $('#closeBtn').onclick=closeSheet;$('#sheet').onclose=()=>{document.body.classList.remove('open');$('#content').replaceChildren();runClock()}
 $('#sheet').onclick=e=>{if(e.target===$('#sheet'))closeSheet()}
 function again(){
- openSheet('<h2 id="sheetTitle">重新抽签？</h2><p>新一局会优先安排这局没遇到的歌。当前排名会重置，已保存的海报不受影响。</p><div class="ctaRow"><button id="stay" class="smallBtn">取消</button><button id="fresh" class="bigBtn">重新开始</button></div>')
+ openSheet('<h2 id="sheetTitle">重新抽签？</h2><p>新一局会保留 5 首必出曲，其他位置优先安排没遇到的歌。当前排名会重置，已保存的海报不受影响。</p><div class="ctaRow"><button id="stay" class="smallBtn">取消</button><button id="fresh" class="bigBtn">重新开始</button></div>')
  $('#stay').onclick=closeSheet
  $('#fresh').onclick=()=>{
    closeSheet()
@@ -366,8 +417,31 @@ function again(){
 $('#helpBtn').setAttribute('aria-label','玩法说明')
 $('#helpBtn').onclick=()=>{
  if(locked)return
- openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点封面投票，点播放键听高潮片段。打开自动试听后，左右轮流先播。如果只有一首还没听满两秒，就先播它。随时可以选，手动切歌会停止本场连播。</p><div class="phases"><div><b>01–12</b>每场两首新歌</div><div><b>13–24</b>全部换对手，输过的也返场</div><div><b>25–32</b>争夺八强席位，决赛定榜首</div></div><h3>下一首怎么选？</h3><p>每局抽 24 首。前两场随机探索，后面参考你选过的片段，穿插不同风格。相似度只影响配对，试听时长和热度都不计分。</p><h3>怎么排名？</h3><p>每首从 1500 分起步。赢过强手加分更多，输给强手扣分更少。两轮全胜的 6 首直接晋级。其余一胜一负的歌里，综合排名最高的一首直通，另两首争最后一个席位。八强起胜者晋级，最后一场的选择定榜首。其余名次结合交手结果和得分重排。</p><h3>没遇到想选的歌？</h3><p>点「提名加赛」，每次可选 1 至 3 首。主赛结束后按提名顺序挑战当前榜首，赢了就登顶。提名榜首时由第二名挑战。出榜后还可继续提名，或再选 10 场。</p><h3>匿名反馈</h3><p>默认开启。通过 Supabase 东京区汇总每局随机编号、对阵与选择、试听、用时、撤回、提名、出榜和海报操作，帮助改进推荐。不上传署名、海报内容和输入的搜索词。可在页眉下方关闭，未发送记录会清除，已发送的记录会保留。关闭不影响游玩。</p><h3>点错了可以撤回</h3><p>键盘左右键选歌，Z 撤回。音效开关只控制操作提示音。'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
+ openSheet('<div class="eyebrow">AIRCANS / 1 ON 1</div><h2 id="sheetTitle">选你更喜欢的那首</h2><p>点封面投票，点播放键听高潮片段。打开自动试听后，左右轮流先播。如果只有一首还没听满两秒，就先播它。随时可以选，手动切歌会停止本场连播。</p><div class="phases"><div><b>01–12</b>每场两首新歌</div><div><b>13–24</b>全部换对手，输过的也返场</div><div><b>25–32</b>争夺八强席位，决赛定榜首</div></div><h3>下一首怎么选？</h3><p>每局 24 首。新开局时有 5 首固定入选，其余 19 首结合你的选择和随机探索来抽取。相似度只影响配对，试听时长和热度都不计分。</p><h3>怎么排名？</h3><p>每首从 1500 分起步。赢过强手加分更多，输给强手扣分更少。两轮全胜的 6 首直接晋级。其余一胜一负的歌里，综合排名最高的一首直通，另两首争最后一个席位。八强起胜者晋级，最后一场的选择定榜首。其余名次结合交手结果和得分重排。</p><h3>没遇到想选的歌？</h3><p>点「提名加赛」，每次可选 1 至 3 首。主赛结束后按提名顺序挑战当前榜首，赢了就登顶。提名榜首时由第二名挑战。出榜后还可继续提名，或再选 10 场。</p><div class="feedbackSetting"><h3>匿名反馈</h3><button id="feedbackToggle" type="button" role="switch" aria-label="匿名回传选歌与试听" aria-describedby="feedbackDetails" hidden></button></div><p id="feedbackDetails">默认开启。通过 Supabase 东京区汇总每局随机编号、对阵与选择、试听、用时、撤回、提名、出榜和海报操作，帮助改进推荐。不上传署名、海报内容和搜索词。关闭后清除待发送记录，已发送记录会保留。关闭不影响游玩。</p><h3>点错了可以撤回</h3><p>键盘左右键选歌，Z 撤回。音效开关只控制操作提示音。'+(persist?'进度和对战记录保存在本机。':'当前浏览器无法保存进度，请在本页完成。')+'</p><div class="ctaRow">'+(state.log.length&&!current.done?'<button id="restart" class="smallBtn">重新开始</button>':'')+'<button id="back" class="bigBtn">知道了</button></div>')
+ window.syncFeedbackSetting?.()
  $('#back').onclick=closeSheet;if($('#restart'))$('#restart').onclick=()=>{$('#sheet').addEventListener('close',again,{once:true});closeSheet()}
+}
+let posterModule
+function loadPoster(){
+ if(typeof window.showPoster==='function')return Promise.resolve()
+ if(!posterModule)posterModule=new Promise((ok,fail)=>{
+   const script=document.createElement('script')
+   script.src='poster.js?v=p69-2'
+   script.onload=ok
+   script.onerror=()=>{posterModule=null;script.remove();fail(Error('poster unavailable'))}
+   document.head.appendChild(script)
+ })
+ return posterModule
+}
+async function openPoster(){
+ const button=$('#posterBtn'),stamp=token
+ if(button.disabled)return
+ button.disabled=true
+ try{
+   await loadPoster()
+   if(stamp===token&&current.done&&!$('#sheet').open)await window.showPoster()
+ }catch{message('海报加载失败，请再试一次')}
+ finally{button.disabled=false}
 }
 function displayResult(){
  const {rank,rows}=current,top=rank[0],s=tracks[top],stats=rows[top],count=state.log.length
@@ -377,11 +451,12 @@ function displayResult(){
  const mini=(i,k)=>{
     const isNew=before&&!before.rows[i].games,change=before?before.rows[i].pos-k:0
     const tag=isNew?'<span class="move rise">新</span>':change?'<span class="move '+(change>0?'rise':'')+'">'+(change>0?'↑':'↓')+Math.abs(change)+'</span>':''
-    return '<div class="listItem"><b>'+pad(k+1)+'</b><img alt="" src="'+src(tracks[i].cover)+'"><div><strong>'+tracks[i].title+tag+'</strong><small>'+tracks[i].album+'</small></div><div class="listTools">'+(k===0?'':player(i,true))+'<a target="_blank" rel="noopener noreferrer" href="'+tracks[i].link+'">'+(!tracks[i].link.includes('aircans.top')?'听全曲':'去曲库')+'</a></div></div>'
+    return '<div class="listItem"><b>'+pad(k+1)+'</b><img alt="" src="'+src(smallCover(i))+'"><div><strong>'+tracks[i].title+tag+'</strong><small>'+tracks[i].album+'</small></div><div class="listTools">'+(k===0?'':player(i,true))+'<a target="_blank" rel="noopener noreferrer" href="'+tracks[i].link+'">'+(!tracks[i].link.includes('aircans.top')?'听全曲':'去曲库')+'</a></div></div>'
  }
  const note=last.target!=null&&count-previous>1?'加赛 '+(count-previous)+' 首，《'+s.title+'》排第一。':last.target!=null?'《'+tracks[last.target].title+'》'+(!before.rows[last.target].games?'首次上榜，第 '+(rows[last.target].pos+1)+' 名。':before.rows[last.target].pos===rows[last.target].pos?'仍在第 '+(rows[last.target].pos+1)+' 名。':'从第 '+(before.rows[last.target].pos+1)+' 名到第 '+(rows[last.target].pos+1)+' 名。'):before?(before.rank[0]!==top?'《'+s.title+'》新登榜首。':'《'+s.title+'》守住了第一。'):('《'+s.title+'》是你的第一。')
  $('#result').innerHTML='<section class="resultMain"><div class="champion"><div class="eyebrow">MY NO. 1</div><h2>我的本命曲</h2>'+art(top)+'<h3>'+s.title+'</h3><p>'+s.artist+'</p>'+player(top)+'</div><div class="recap"><h2>我的偏爱榜 <em>TOP 5</em></h2><p>'+count+' 次选择 · '+note+'</p><div class="toplist">'+rank.slice(0,5).map(mini).join('')+'</div><div class="resultButtons"><button id="posterBtn" class="bigBtn">'+icon('camera')+'生成海报</button><button id="extend" class="smallBtn">再选 '+toGo+' 场</button></div><button id="nominate"><span>没遇到自己的心选歌曲？</span><b>提名加赛 ›</b></button><div class="lower"><button id="history">完整排名</button><button id="lastVote">撤回上一场</button><button id="again">重新开始</button></div></div></section>'
- $('#posterBtn').onclick=showPoster;$('#lastVote').onclick=undo;$('#again').onclick=again;$('#extend').onclick=()=>resume()
+ if(!saveData)loadPoster().catch(()=>{})
+ $('#posterBtn').onclick=openPoster;$('#lastVote').onclick=undo;$('#again').onclick=again;$('#extend').onclick=()=>resume()
  $('#nominate').onclick=()=>nominate(false);$('#history').onclick=review
  $('#announce').textContent='我的偏爱榜第一名，'+s.title
 }
@@ -413,7 +488,7 @@ function nominate(inPlay=false){
    hint.textContent=full?'已选满 3 首，点上方歌名可移除':!value?'全部 '+tracks.length+' 首 · 未出场的歌优先':!matches.length?'暂时没有这首歌，试试其他关键词':exact.length?'找到了，点歌曲加入提名':'找到 '+matches.length+' 首'
    out.innerHTML=matches.length?matches.map(i=>{
      const selected=chosen.includes(i),played=current.rows[i].games
-     return '<button class="candidate" type="button" data-ask="'+i+'" aria-pressed="'+selected+'" '+(full&&!selected?'disabled':'')+'><img loading="lazy" src="'+src(tracks[i].cover)+'" alt=""><span><b>'+esc(tracks[i].title)+'</b><small>'+(!played?'未出场 · ':!inPlay&&current.rank[0]===i?'当前榜首 · ':'')+esc(tracks[i].artist)+'</small></span><em>'+(selected?icon('tick'):'＋')+'</em></button>'
+     return '<button class="candidate" type="button" data-ask="'+i+'" aria-pressed="'+selected+'" '+(full&&!selected?'disabled':'')+'><img loading="lazy" decoding="async" width="44" height="44" src="'+src(smallCover(i))+'" alt=""><span><b>'+esc(tracks[i].title)+'</b><small>'+(!played?'未出场 · ':!inPlay&&current.rank[0]===i?'当前榜首 · ':'')+esc(tracks[i].artist)+'</small></span><em>'+(selected?icon('tick'):'＋')+'</em></button>'
    }).join(''):'<button id="allSongs" type="button" class="smallBtn">查看全部歌曲</button>'
    out.scrollTop=reset?0:pos
    if(!matches.length)$('#allSongs').onclick=()=>{input.value='';find();input.focus()}
@@ -451,7 +526,7 @@ function nominate(inPlay=false){
  input.value='';find()
 }
 function review(){
- openSheet('<div class="eyebrow">AIRCANS / MY PLAYLIST</div><h2 id="sheetTitle">我的完整排名</h2><p>已出场 '+current.rank.length+' 首。想再比一次，点歌名旁的「加赛」。</p><div id="whole">'+current.rank.map((i,j)=>'<div class="listItem"><b>'+pad(j+1)+'</b><img src="'+src(tracks[i].cover)+'" alt=""><div><strong>'+tracks[i].title+'</strong><small>'+tracks[i].artist+'</small></div><button data-retry="'+i+'">加赛</button></div>').join('')+'</div>','records')
+ openSheet('<div class="eyebrow">AIRCANS / MY PLAYLIST</div><h2 id="sheetTitle">我的完整排名</h2><p>已出场 '+current.rank.length+' 首。想再比一次，点歌名旁的「加赛」。</p><div id="whole">'+current.rank.map((i,j)=>'<div class="listItem"><b>'+pad(j+1)+'</b><img loading="lazy" decoding="async" src="'+src(smallCover(i))+'" alt=""><div><strong>'+tracks[i].title+'</strong><small>'+tracks[i].artist+'</small></div><button data-retry="'+i+'">加赛</button></div>').join('')+'</div>','records')
  $('#whole').onclick=e=>{const b=e.target.closest('[data-retry]');if(b){const i=+b.dataset.retry;resume([i],'rank')}}
 }
 state.auto=false;save();showSound();render();document.fonts.ready.then(fitTitles)

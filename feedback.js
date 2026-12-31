@@ -5,7 +5,6 @@
  const publicKey='sb_publishable_JFAwW_sgHrWYn7wFjyEmlw_zqukW0xY'
  const version='p69.1', setting='aircans:duel:share', cache='aircans:duel:pending:'+version
  const onlinePage=location.origin==='https://snjor-kii.github.io'&&location.pathname.startsWith('/airsongs1v1/')
- const toggle=document.querySelector('#feedbackToggle'),note=document.querySelector('#feedbackNote')
  const dnt=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'
  let enabled=onlinePage&&!dnt, active=false, queue=[], timer=null, wait=1200, busy=false, aborter=null, firstSeen=null
  try{
@@ -15,18 +14,25 @@
  }catch{}
  const persist=()=>{try{if(queue.length)localStorage.setItem(cache,JSON.stringify(queue));else localStorage.removeItem(cache)}catch{}}
  const ui=()=>{
+   const toggle=document.querySelector('#feedbackToggle')
+   if(!toggle)return
+   toggle.hidden=!onlinePage
    toggle.setAttribute('aria-checked',String(enabled))
-   toggle.textContent=enabled?'关闭':'开启'
-   note.textContent=enabled?'匿名回传选歌与试听，帮助改善推荐':'已关闭匿名回传，仅在本机记录'
-   if(!onlinePage){toggle.hidden=true;note.textContent='进度仅保存在本机'}
+   toggle.textContent=enabled?'已开启':'已关闭'
+   toggle.onclick=()=>{
+     set(!enabled)
+     try{localStorage.setItem(setting,enabled?'on':'off')}catch{}
+   }
+   const details=document.querySelector('#feedbackDetails')
+   if(details&&!onlinePage)details.textContent='本地试玩仅在本机记录进度。'
  }
+ window.syncFeedbackSetting=ui
  function set(value){
    enabled=value&&onlinePage
    if(!enabled){clearTimeout(timer);timer=null;queue=[];firstSeen=null;aborter?.abort();persist()}
    ui()
  }
- toggle.onclick=()=>{set(!enabled);try{localStorage.setItem(setting,enabled?'on':'off')}catch{}}
- window.addEventListener('storage',e=>{if(e.key===setting)set(e.newValue==='on')})
+ window.addEventListener('storage',e=>{if(e.key===setting)set(e.newValue===null?!dnt:e.newValue==='on')})
  ui()
  function later(ms){
    if(!enabled||busy||timer!==null||!queue.length)return

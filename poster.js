@@ -17,7 +17,7 @@ function printSheet(type){
     colors.forEach((z,j)=>g.addColorStop(j/(colors.length-1),z));return g
  }
  function fill(X,Y,ww,hh,color){c.fillStyle=color;c.fillRect(X,Y,ww,hh)}
- function img(id,X,Y,d){c.drawImage(cover(id),X,Y,d,d)}
+ function img(id,X,Y,d){c.drawImage(cover(id,id===king),X,Y,d,d)}
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
  fill(0,0,W,H,gradient(0,0,W,H,['#174467','#0b2036','#050f1c','#0b2441']))
  const gloss=c.createRadialGradient(W,0,1,W,0,1150)
@@ -31,7 +31,7 @@ function printSheet(type){
  c.save();c.shadowColor='#00000046';c.shadowBlur=50;c.shadowOffsetY=23
  fill(x,y,w,end-y,ink);c.restore()
  c.save();c.beginPath();c.rect(x,y,w,w);c.clip()
- const face=cover(king),size=face.naturalWidth||face.width
+ const face=cover(king,true),size=face.naturalWidth||face.width
  if(size>=500)img(king,x,y,w)
  else{
    // Keep the small original sleeve legible without stretching it to a full page.
@@ -53,7 +53,7 @@ function printSheet(type){
  txt(star.title,x+147,bottom-100,55,white,800,'left',w-177)
  txt(star.artist,x+149,bottom-43,30,'#e4f2ffdc',500,'left',w-180)
  const colors=['#167b9a','#1b62a0','#415990','#45588d','#17687c','#2e6686','#214f80','#2a5379','#233c66','#194769','#253b60','#21436b','#213851']
- const palette={'assets/airplan.png':'#436884','assets/debut.jpg':'#754730','assets/hotlove.jpg':'#28587f','assets/qcbk.png':'#904d32','assets/guilt.jpg':'#464365','assets/b01.jpg':'#0b8193','assets/c01.webp':'#1d70aa','assets/c02.png':'#965640','assets/c03.png':'#525c75','assets/c04.png':'#465c8b'}
+ const palette={'assets/covers/airplan.webp':'#436884','assets/covers/debut.webp':'#754730','assets/covers/hotlove.webp':'#28587f','assets/covers/qcbk.webp':'#904d32','assets/covers/guilt.webp':'#464365','assets/covers/b01.webp':'#0b8193','assets/covers/c01.webp':'#1d70aa','assets/covers/c02.webp':'#965640','assets/covers/athree-123.webp':'#525c75','assets/covers/c04.webp':'#465c8b'}
  ids.slice(1).forEach((id,j)=>{
    const s=tracks[id],row=bottom+j*step,base=palette[s.cover]||colors[j%colors.length]
    fill(x,row,w,step,gradient(x,row,x+w,row,[base,base+'dc',base+'98']))
@@ -80,9 +80,23 @@ async function showPoster(){
  openSheet('<div class="posterBox"><div class="paperView"><img id="sheetImg" alt="我的艾热AIR歌曲排行榜"></div><div class="posterForm"><div class="eyebrow">AIRCANS / PLAYLIST</div><h2 id="sheetTitle">我的偏爱歌单</h2><p>选一个榜单长度，签上你的名字。</p><div class="tabs"><button aria-pressed="true">Top 10</button><button aria-pressed="false">Top 5</button><button aria-pressed="false">全部 '+current.rank.length+' 首</button></div><label class="labelRow">署名<input id="nickname" autocomplete="off" placeholder="选填 · 最多 12 字" value="'+esc(state.name)+'" maxlength="24"></label><div class="saveRow"><button id="shareBtn" class="smallBtn" disabled>'+icon('share')+'分享图片</button><button id="download" class="bigBtn" disabled>保存图片</button></div><p class="status" role="status">正在生成海报…</p></div></div>','poster')
  const img=$('#sheetImg'),box=$('.paperView'),out=$('#download'),share=$('#shareBtn'),status=$('.status')
  const good=()=>stamp===sheetCount&&img.isConnected
- function refresh(){
+ const saveImage=()=>{if(!file)return;record('save_image',{method:String([10,5,current.rank.length][kind])});const a=document.createElement('a');a.href=posterUrl;a.download=file.name;document.body.appendChild(a);a.click();a.remove();status.textContent='若没有自动下载，可长按或右键保存上方图片'}
+ const saveText=out.textContent
+ async function ready(image){
+   if(image.complete&&image.naturalWidth)return
+   if(image.decode)await image.decode()
+   else await new Promise((ok,fail)=>{image.addEventListener('load',ok,{once:true});image.addEventListener('error',fail,{once:true})})
+ }
+ async function refresh(){
     clearTimeout(typing);const job=++rev;status.textContent='正在生成海报…';out.disabled=share.disabled=true
     try{
+      const count=[10,5,current.rank.length][kind]
+      const images=current.rank.slice(0,count).map((id,n)=>cover(id,n===0))
+      images.push(document.getElementById('aircansMark'))
+      await Promise.all([...new Set(images)].map(ready))
+      await document.fonts?.load('36px Deck').catch(()=>{})
+      if(!good()||job!==rev)return
+      out.textContent=saveText;out.onclick=saveImage
       let cv=printSheet(kind)
       cv.toBlob(b=>{
        if(!good()||job!==rev)return
@@ -92,29 +106,18 @@ async function showPoster(){
        share.hidden=true;try{if(navigator.share&&navigator.canShare?.({files:[file]}))share.hidden=false}catch{}out.disabled=share.disabled=false
        status.textContent='点图放大，可长按保存或转发给朋友'
       },'image/png')
-    }catch(e){status.textContent='无法生成海报，请关闭后重试';console.error(e)}
+    }catch(e){
+      if(!good()||job!==rev)return
+      for(const [k,image] of Object.entries(coverImgs))if(!image.naturalWidth)delete coverImgs[k]
+      status.textContent='有封面还没加载好，请重试'
+      share.hidden=true;out.textContent='重新生成';out.disabled=false;out.onclick=refresh
+    }
  }
  box.onclick=()=>{box.classList.toggle('zoom');box.scrollTo(0,0)}
- out.onclick=()=>{if(!file)return;record('save_image',{method:String([10,5,current.rank.length][kind])});const a=document.createElement('a');a.href=posterUrl;a.download=file.name;document.body.appendChild(a);a.click();a.remove();status.textContent='若没有自动下载，可长按或右键保存上方图片'}
  share.onclick=async()=>{if(!file)return;try{await navigator.share({files:[file],title:'空气罐头 · 我最爱的艾热AIR歌曲'});record('share_image',{method:String([10,5,current.rank.length][kind])})}catch(e){if(e.name!=='AbortError')status.textContent='当前浏览器不支持分享，请先保存图片'}}
- try{
-  async function ready(image){
-   if(image.complete&&image.naturalWidth)return
-   if(image.decode)await image.decode()
-   else await new Promise((ok,fail)=>{image.onload=ok;image.onerror=fail})
-  }
-  await Promise.all([...new Set(state.log.flatMap(g=>[g.a,g.b]))].map(i=>ready(cover(i))))
-  await ready(document.getElementById('aircansMark'));await document.fonts?.load('36px Deck').catch(()=>{});if(!good())return
   const tabs=$$('.tabs button')
   tabs.forEach((b,j)=>b.onclick=()=>{kind=j;tabs.forEach((el,k)=>el.setAttribute('aria-pressed',String(k===j)));box.classList.remove('zoom');box.scrollTo(0,0);refresh()})
   $('#nickname').oninput=e=>{++rev;out.disabled=share.disabled=true;state.name=cut(e.target.value);if(!e.isComposing&&e.target.value!==state.name)e.target.value=state.name;save();clearTimeout(typing);typing=setTimeout(()=>{if(good())refresh()},140)}
   $('#nickname').onblur=e=>{e.target.value=state.name}
   refresh()
- }catch(e){
-  if(!good())return
-  for(const [k,image] of Object.entries(coverImgs))if(!image.naturalWidth)delete coverImgs[k]
-  status.textContent='有封面还没加载好，请检查网络后重试'
-  share.hidden=true;out.textContent='重新生成';out.disabled=false
-  out.onclick=()=>{$('#sheet').addEventListener('close',showPoster,{once:true});closeSheet()}
- }
 }

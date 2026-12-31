@@ -112,7 +112,27 @@ window.AirMatch=(()=>{
    const pref=v.map(x=>x.reduce((acc,y,j)=>acc+y*w[j],0)/(norm+.37))
    return {pref,sim}
  }
- function next(tracks,seed,log,target=null,carry=[]){
+ // Keep the five guaranteed entries in different opening matches.
+ // Use a separate seeded random stream so a vote can influence the opponent,
+ // but never a guaranteed song's slot. Old sessions retain their existing pairs.
+ const mustPlay=['千里万里','第一回合 (Live)','千疮百孔','因为你','超级电脑']
+ function openingPlan(tracks,seed,log,from=0){
+   const slots=new Map()
+   if(from>=12)return slots
+   const already=new Set(log.slice(0,from).flatMap(g=>[g.a,g.b]))
+   const pool=mustPlay.map(title=>tracks.findIndex(t=>t.title===title)).filter(i=>i>=0&&!already.has(i))
+   const rand=random(seed^0x6a245db3)
+   const count=Math.min(pool.length,12-from)
+   shuffle(pool,rand)
+   // Pick one slot in each of five disjoint windows, in shuffled order.
+   for(let j=0;j<count;j++){
+     const start=from+Math.floor(j*(12-from)/count)
+     const end=from+Math.floor((j+1)*(12-from)/count)
+     slots.set(start+Math.floor(rand()*(end-start)),pool[j])
+   }
+   return slots
+ }
+ function next(tracks,seed,log,target=null,carry=[],guaranteedFrom=0){
    const n=tracks.length,k=log.length,{rank,rows}=standings(n,log,seed)
    const rand=random(seed+Math.imul(k+1,883))
    const build=(a,b,label,why)=>{
@@ -149,10 +169,14 @@ window.AirMatch=(()=>{
        }
        return pool.map(i=>[i,score(i)]).sort((a,b)=>b[1]-a[1])[0][0]
      }
-     const first=draw(unseen),pair=[first,draw(unseen.filter(i=>i!==first),first)]
+     const plan=k<guaranteedFrom?new Map():openingPlan(tracks,seed,log,guaranteedFrom)
+     const reserve=new Set(plan.values()),free=unseen.filter(i=>!reserve.has(i))
+     const fixed=plan.get(k)
+     const first=fixed??draw(free)
+     const pair=[first,draw(free.filter(i=>i!==first),first)]
      const card=build(...pair,k<2?'初见':'发现',explore?'试试不同的声音':'从没出场的歌里挑两首')
-     card.route=explore?'探索':'偏好'
-     card.suggest=explore||Math.abs(pref[card.a]-pref[card.b])<.0001?null:pref[card.a]>pref[card.b]?card.a:card.b
+     card.route=fixed!=null?'点名':explore?'探索':'偏好'
+     card.suggest=fixed!=null||explore||Math.abs(pref[card.a]-pref[card.b])<.0001?null:pref[card.a]>pref[card.b]?card.a:card.b
      return card
    }
    const met=(a,b)=>rows[a].op.includes(b)
@@ -232,5 +256,5 @@ window.AirMatch=(()=>{
    })
    return build(...pick,mode,'换个对手，看看排名会不会变')
  }
- return {round:next,standings,other,FIRST,STEP,profile}
+ return {round:next,standings,other,FIRST,STEP,profile,openingPlan}
 })()
