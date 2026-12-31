@@ -38,15 +38,12 @@ h1,h2,p{margin:0}h1{margin:clamp(13px,2.2svh,26px) 0 0;font-size:clamp(34px,5.5s
 .wave{flex:1;display:flex;align-items:center;justify-content:space-between;gap:1.6px;height:28px;min-width:0}.wave i{display:block;border-radius:10px;flex:1;min-width:1px;background:#c8e7ff85;max-width:3.2px}.wave i.lit{background:var(--accent)}.time{font:14px/1 "SF Mono","Menlo",monospace;color:#c5c9ca}
 .versus{height:var(--size);min-width:0;grid-template-columns:minmax(0,1fr);grid-template-rows:100%;align-self:start;display:grid;place-items:center;pointer-events:none;position:relative}
 .versus svg{display:block;width:min(61%,102px);height:auto;overflow:visible;stroke:none}
-.versus .vsCut{transform-origin:48% 50%}
 @media(prefers-reduced-motion:no-preference){
  .vsV{animation:vsLeft .36s var(--ease) both}
  .vsS{animation:vsRight .36s var(--ease) both}
- .vsCut{animation:vsSlash .34s .06s var(--ease) both}
 }
 @keyframes vsLeft{from{opacity:0;transform:translateX(-12px)}}
 @keyframes vsRight{from{opacity:0;transform:translateX(12px)}}
-@keyframes vsSlash{from{opacity:0;transform:scale(.24)}to{opacity:1;transform:scale(1)}}
 #actions{justify-content:center;gap:25px;color:var(--dim);font-size:14px;min-height:44px}
 #actions button{gap:8px;color:#e2e5e6;min-height:44px}#actions svg{width:18px;height:18px}
 #auto{order:0}#undoBtn{order:1}#undoBtn:before{content:"";height:19px;width:1px;background:#ffffff35;margin-right:17px}
