@@ -46,7 +46,7 @@ window.addEventListener('pageshow',runClock)
 let persist=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{persist=false}}
 
-function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:69,guaranteedFrom:0,popularFrom:0,draws:[],carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
+function fresh(seed=Math.floor(Math.random()*2147483647)){return {seed,edition:tracks.length,guaranteedFrom:0,popularFrom:0,draws:[],carry:[],game:uid(),log:[],fx:true,auto:false,name:'',date:'',results:false,heard:[],target:null,pins:[],batch:[],batchStart:0}}
 function getGame(){
  try{
    const s=JSON.parse(localStorage.getItem(KEY))
@@ -437,7 +437,21 @@ function card(i,side){
  const s=tracks[i]
  return '<article class="deck '+side+'"><button class="choice" data-pick="'+i+'" aria-label="选择《'+s.title+'》">'+art(i)+'<span class="titleline"><strong style="--len:'+Array.from(s.title).length+'">'+s.title+'</strong><span class="artist">'+s.artist+'</span></span></button>'+player(i)+'</article>'
 }
-const vs='<div class="versus" aria-hidden="true"><svg viewBox="0 0 128 104"><path d="M83 3 41 49l17-5-32 57 61-62-22 6z" fill="#2a8cff65"/><path d="m6 24 22 1-3 43 27-47 22-2-45 64-19 2zM119 35c-7-5-23-7-29-1-6 6 24 5 25 19 1 18-30 32-61 18l11-14c10 5 23 7 29 2 5-5-25-6-25-18 0-19 29-32 56-20z"/><path d="m33 91 30-12-7 7 50-9-60 18 7-7zM2 21 38 18 8 23z"/></svg></div>'
+const vs=`<div class="versus" aria-hidden="true">
+ <svg viewBox="0 0 116 82" focusable="false">
+  <defs>
+   <linearGradient id="vsIce" x1="0" y1="0" x2=".18" y2="1">
+    <stop stop-color="#ffffff"/><stop offset=".5" stop-color="#e5f3ff"/><stop offset="1" stop-color="#8cb9de"/>
+   </linearGradient>
+   <linearGradient id="vsCut" x1="0" y1="1" x2="0" y2="0">
+    <stop stop-color="#3597ff"/><stop offset=".56" stop-color="#a2ecff"/><stop offset="1" stop-color="#459aff"/>
+   </linearGradient>
+  </defs>
+  <path class="vsV" fill="url(#vsIce)" d="M2 17H16.8L21 50.3 40.6 17H56L25.9 65H10.2Z"/>
+  <path class="vsS" fill="url(#vsIce)" d="M114 22.2 106.8 31.5Q99.8 26 91 26C85.9 26 83 28.1 83 30.8C83 33.7 86.2 34.6 93.2 36.5C102.5 39 108.1 42.7 108.1 50.2C108.1 60.9 98.6 66.3 84.7 66.3C74.3 66.3 65.7 63.5 59 57.6L66.9 48.6Q75.4 55.7 85.4 55.7C90.6 55.7 93.9 54.3 93.9 51.3C93.9 48.9 91.1 47.9 83.4 45.7C74.8 43.3 69 39.9 69 32C69 21.4 78.3 15.7 92.3 15.7Q105.6 15.7 114 22.2Z"/>
+  <path class="vsCut" fill="url(#vsCut)" d="M75 1 57.8 44 35 81 52.3 38Z"/>
+ </svg>
+</div>`
 function fitTitles(){
  for(const el of $$('.titleline strong')){el.style.fontSize='';let sz=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>el.clientWidth+1&&sz>12){el.style.fontSize=(--sz)+'px'}}
 }

@@ -36,8 +36,17 @@ h1,h2,p{margin:0}h1{margin:clamp(13px,2.2svh,26px) 0 0;font-size:clamp(34px,5.5s
 .preview{margin-top:clamp(12px,2.3svh,25px);gap:15px;width:100%;height:46px;color:#d8dadc}
 .listen{width:44px;height:44px;border-radius:100%;border:1px solid #ffffff57;background:#ffffff10;justify-content:center;flex:none;transition:background .18s,color .18s;color:#fff}.listen svg{height:20px;width:20px}.playing .listen{background:var(--accent);color:#04101e;border-color:var(--accent)}
 .wave{flex:1;display:flex;align-items:center;justify-content:space-between;gap:1.6px;height:28px;min-width:0}.wave i{display:block;border-radius:10px;flex:1;min-width:1px;background:#c8e7ff85;max-width:3.2px}.wave i.lit{background:var(--accent)}.time{font:14px/1 "SF Mono","Menlo",monospace;color:#c5c9ca}
-.versus{height:var(--size);align-self:start;display:grid;place-items:center;pointer-events:none;position:relative}
-.versus svg{width:clamp(89px,8.7vw,145px);height:auto;overflow:visible;stroke:none;fill:var(--accent);filter:drop-shadow(0 5px 20px #189aff51);transform:rotate(-7deg)}
+.versus{height:var(--size);min-width:0;grid-template-columns:minmax(0,1fr);grid-template-rows:100%;align-self:start;display:grid;place-items:center;pointer-events:none;position:relative}
+.versus svg{display:block;width:min(61%,102px);height:auto;overflow:visible;stroke:none}
+.versus .vsCut{transform-origin:48% 50%}
+@media(prefers-reduced-motion:no-preference){
+ .vsV{animation:vsLeft .36s var(--ease) both}
+ .vsS{animation:vsRight .36s var(--ease) both}
+ .vsCut{animation:vsSlash .34s .06s var(--ease) both}
+}
+@keyframes vsLeft{from{opacity:0;transform:translateX(-12px)}}
+@keyframes vsRight{from{opacity:0;transform:translateX(12px)}}
+@keyframes vsSlash{from{opacity:0;transform:scale(.24)}to{opacity:1;transform:scale(1)}}
 #actions{justify-content:center;gap:25px;color:var(--dim);font-size:14px;min-height:44px}
 #actions button{gap:8px;color:#e2e5e6;min-height:44px}#actions svg{width:18px;height:18px}
 #auto{order:0}#undoBtn{order:1}#undoBtn:before{content:"";height:19px;width:1px;background:#ffffff35;margin-right:17px}
@@ -58,7 +67,7 @@ header{gap:11px;margin-inline:5vw}.brand img{width:clamp(85px,26vw,120px)}.headt
 .controls{gap:10px}.controls button{width:28px}.controls button span{display:none}
 #arena{padding:5svh 0 max(6svh,env(safe-area-inset-bottom))}h1{font-size:clamp(28px,7.9vw,40px);margin-top:17px}
 .meter{gap:10px;font-size:13px}#progress{width:34vw;height:4px;gap:2px}.tally{font-size:18px}
-.versus svg{width:calc(var(--gap)*1.1);z-index:3}.versus{z-index:5}
+.versus svg{width:84%;z-index:3}.versus{z-index:5}
 #board{margin:clamp(26px,5.3svh,54px) 0 30px}.disc{transform:translateX(calc(var(--dir)*23%))}.playing .disc{transform:translateX(calc(var(--dir)*31%))}
 .sleeve{border-radius:7px}.titleline{padding-top:19px}.titleline strong{font-size:clamp(20px,5.5vw,28px)}.artist{font-size:13px;line-height:1.55;margin-top:5px;height:40px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;text-overflow:ellipsis}
 .preview{height:45px;gap:9px;margin-top:8px;position:relative}.listen{width:39px;height:39px}.wave{height:25px;gap:2px}.wave i:nth-child(2n){display:none}.time{font-size:12px;position:absolute;right:0;bottom:-14px}
