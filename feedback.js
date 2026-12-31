@@ -3,26 +3,28 @@
 (() => {
  const rpc='https://elfrcktoazwrdjgbdcad.supabase.co/rest/v1/rpc/send_duel_feedback'
  const publicKey='sb_publishable_JFAwW_sgHrWYn7wFjyEmlw_zqukW0xY'
- const version='p77.1', setting='aircans:duel:share', cache='aircans:duel:pending:'+version
+ const version='p78.1', setting='aircans:duel:share', cache='aircans:duel:pending:'+version
  const onlinePage=location.origin==='https://snjor-kii.github.io'&&location.pathname.startsWith('/airsongs1v1/')
  const dnt=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'
  let enabled=onlinePage&&!dnt, active=false, queue=[], timer=null, wait=1200, busy=false, aborter=null, firstSeen=null
  try{
    if(localStorage.getItem(setting)!==null)enabled=onlinePage&&localStorage.getItem(setting)==='on'
-   const previous='aircans:duel:pending:p69.1'
+   for(const prev of ['p69.1','p77.1']){
+   const previous='aircans:duel:pending:'+prev
    if(localStorage.getItem(previous)!==null){
      if(enabled){
        const legacy=JSON.parse(localStorage.getItem(previous)||'[]')
        const queued=JSON.parse(localStorage.getItem(cache)||'[]')
        if(Array.isArray(legacy)&&Array.isArray(queued)){
-         const keep=legacy.filter(x=>x?.row?.version==='p69.1'&&x.until>Date.now())
+         const keep=legacy.filter(x=>x?.row?.version===prev&&x.until>Date.now())
          localStorage.setItem(cache,JSON.stringify(keep.concat(queued).slice(-300)))
        }
      }
      localStorage.removeItem(previous)
    }
+   }
    const saved=JSON.parse(localStorage.getItem(cache)||'[]')
-   if(enabled&&Array.isArray(saved))queue=saved.filter(x=>x&&x.until>Date.now()&&[version,'p69.1'].includes(x.row?.version)).slice(-300)
+   if(enabled&&Array.isArray(saved))queue=saved.filter(x=>x&&x.until>Date.now()&&[version,'p77.1','p69.1'].includes(x.row?.version)).slice(-300)
  }catch{}
  const persist=()=>{try{if(queue.length)localStorage.setItem(cache,JSON.stringify(queue));else localStorage.removeItem(cache)}catch{}}
  const ui=()=>{
