@@ -453,7 +453,15 @@ const vs=`<div class="versus" aria-hidden="true">
  </svg>
 </div>`
 function fitTitles(){
- for(const el of $$('.titleline strong')){el.style.fontSize='';let sz=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>el.clientWidth+1&&sz>12){el.style.fontSize=(--sz)+'px'}}
+ for(const el of $$('.titleline strong')){
+   el.style.fontSize=''
+   let sz=parseFloat(getComputedStyle(el).fontSize)
+   const range=document.createRange?.()
+   range?.selectNodeContents(el)
+   while(sz>12&&(el.scrollWidth>el.clientWidth||range&&range.getBoundingClientRect().width>el.clientWidth-.8)){
+     el.style.fontSize=(--sz)+'px'
+   }
+ }
 }
 window.addEventListener('resize',fitTitles)
 const firstTitle=$('#headline').innerHTML
@@ -612,7 +620,7 @@ function loadPoster(){
  if(typeof window.showPoster==='function')return Promise.resolve()
  if(!posterModule)posterModule=new Promise((ok,fail)=>{
    const script=document.createElement('script')
-   script.src='poster.js?v=p77-3'
+   script.src='poster.js?v=p77-4'
    script.onload=ok
    script.onerror=()=>{posterModule=null;script.remove();fail(Error('poster unavailable'))}
    document.head.appendChild(script)
@@ -639,8 +647,8 @@ function displayResult(){
     const tag=isNew?'<span class="move rise">新</span>':change?'<span class="move '+(change>0?'rise':'')+'">'+(change>0?'↑':'↓')+Math.abs(change)+'</span>':''
     return '<div class="listItem"><b>'+pad(k+1)+'</b><img alt="" src="'+src(smallCover(i))+'"><div><strong>'+tracks[i].title+tag+'</strong><small>'+tracks[i].album+'</small></div><div class="listTools">'+(k===0?'':player(i,true))+'<a target="_blank" rel="noopener noreferrer" href="'+tracks[i].link+'">'+(!tracks[i].link.includes('aircans.top')?'听全曲':'去曲库')+'</a></div></div>'
  }
- const note=last.target!=null&&count-previous>1?'加赛 '+(count-previous)+' 首，《'+s.title+'》排第一。':last.target!=null?'《'+tracks[last.target].title+'》'+(!before.rows[last.target].games?'首次上榜，第 '+(rows[last.target].pos+1)+' 名。':before.rows[last.target].pos===rows[last.target].pos?'仍在第 '+(rows[last.target].pos+1)+' 名。':'从第 '+(before.rows[last.target].pos+1)+' 名到第 '+(rows[last.target].pos+1)+' 名。'):before?(before.rank[0]!==top?'《'+s.title+'》新登榜首。':'《'+s.title+'》守住了第一。'):('《'+s.title+'》是你的第一。')
- $('#result').innerHTML='<section class="resultMain"><div class="champion"><div class="eyebrow">MY NO. 1</div><h2>我的本命曲</h2>'+art(top)+'<h3>'+s.title+'</h3><p>'+s.artist+'</p>'+player(top)+'</div><div class="recap"><h2>SONG CUP <em>TOP 5</em></h2><p>'+count+' 次选择 · '+note+'</p><div class="toplist">'+rank.slice(0,5).map(mini).join('')+'</div><div class="resultButtons"><button id="posterBtn" class="bigBtn">'+icon('camera')+'生成海报</button><button id="extend" class="smallBtn">再选 '+toGo+' 场</button></div><button id="nominate"><span>没遇到自己的心选歌曲？</span><b>提名加赛 ›</b></button><div class="lower"><button id="history">完整排名</button><button id="lastVote">撤回上一场</button><button id="again">重新开始</button></div></div></section>'
+ const note=last.target!=null&&count-previous>1?'加赛 '+(count-previous)+' 首，榜首已定。':last.target!=null?'《'+tracks[last.target].title+'》'+(!before.rows[last.target].games?'首次上榜，第 '+(rows[last.target].pos+1)+' 名。':before.rows[last.target].pos===rows[last.target].pos?'仍在第 '+(rows[last.target].pos+1)+' 名。':'从第 '+(before.rows[last.target].pos+1)+' 名到第 '+(rows[last.target].pos+1)+' 名。'):before?(before.rank[0]!==top?'《'+s.title+'》新登榜首。':'《'+s.title+'》守住了第一。'):('《'+s.title+'》是你的第一。')
+ $('#result').innerHTML='<section class="resultMain"><div class="champion"><div class="eyebrow">MY NO. 1</div><h2>我的本命曲</h2>'+art(top)+'<h3>'+s.title+'</h3><p>'+s.artist+'</p>'+player(top)+'</div><div class="recap"><h2 class="cupTitle"><img src="assets/cup-rec.svg" width="452" height="146" alt="SONG CUP · RUMBLE IN THE AIR"><img src="assets/cup-tag.svg" width="272" height="97" alt="TOP 5"></h2><p>'+count+' 次选择 · '+note+'</p><div class="toplist">'+rank.slice(0,5).map(mini).join('')+'</div><div class="resultButtons"><button id="posterBtn" class="bigBtn">'+icon('camera')+'生成海报</button><button id="extend" class="smallBtn">再选 '+toGo+' 场</button></div><button id="nominate"><span>没遇到自己的心选歌曲？</span><b>提名加赛 ›</b></button><div class="lower"><button id="history">完整排名</button><button id="lastVote">撤回上一场</button><button id="again">重新开始</button></div></div></section>'
  if(!saveData)loadPoster().catch(()=>{})
  $('#posterBtn').onclick=openPoster;$('#lastVote').onclick=undo;$('#again').onclick=again;$('#extend').onclick=()=>resume()
  $('#nominate').onclick=()=>nominate(false);$('#history').onclick=review
